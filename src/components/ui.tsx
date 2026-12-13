@@ -116,6 +116,9 @@ export function MorePage() {
     ["/accompagnement", "Accompagnement", "Un proche suit le trajet sans alerte"],
     ["/relais", "Relais hors réseau", "Bluetooth, Wi-Fi Direct ou simulation"],
     ["/incident", "Carte d'incident", "Texte prêt pour le 114"],
+    ["/canaux", "Canaux", "SMS, BLE, LoRa, Briar, en parallèle"],
+    ["/balise", "Balise expérimentale", "Find My / Find Hub, actif, compte secondaire"],
+    ["/activer", "Tout activer", "Permissions en un écran, repli si refus"],
   ];
   return (
     <main className="page">

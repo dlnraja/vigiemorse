@@ -10,7 +10,13 @@ import { bootstrapDevice, connectBackend, flushQueue, type Backend } from "./lib
 import { appOrigin } from "./lib/format";
 import { startAmbientCapture } from "./lib/capture";
 import { toneWav } from "./lib/wav";
-import { createSealKey, importSealKey, sealBytes } from "./shared/e2e";
+import { bytesToBase64, createSealKey, importSealKey, sealBytes } from "./shared/e2e";
+import { coarseForPerimeter } from "./shared/geohash";
+import { channelEvidence } from "./shared/dispatcher";
+import { dispatchAlert } from "./lib/dispatchAlert";
+import { Capacitor } from "@capacitor/core";
+import type { BeaconFix } from "./shared/beacon";
+import { CANCEL_WINDOW_MS, DEFAULT_FEATURES, shouldAutoArm } from "./shared/features";
 import { isScream } from "./shared/scream";
 import { VigieNative } from "./lib/native";
 
@@ -30,11 +36,38 @@ export interface Settings {
   callerName: string;
   armed: boolean;
   city: DemoCity;
+  beaconEnabled: boolean;
+  beaconEndpoint: string;
+  findHubEndpoint: string;
+  tagTrackUrl: string;
+  allowDirectCall: boolean;
+  allowDirectSms: boolean;
+  ntfyUrl: string;
+  crowdEnabled: boolean;
+  meshEnabled: boolean;
+  channelsEnabled: boolean;
+  unifiedPushEnabled: boolean;
+  e2ePositions: boolean;
+  autoArmEnabled: boolean;
+  autoArmPaused: boolean;
+  rhythmAutocalibrate: boolean;
+  findHubGuidance: boolean;
+  gadgetbridgeEnabled: boolean;
+  helpAlarm: boolean;
+  rootBeaconAuto: boolean;
 }
 
 const SETTINGS_KEY = "vigiemorse.settings";
 const DEVICE_KEY = "vigiemorse.device";
 const JOURNEY_KEY = "vigiemorse.journey";
+
+function readBeaconFixes(): BeaconFix[] {
+  try {
+    return JSON.parse(localStorage.getItem("vigiemorse.beacon.fixes") || "[]") as BeaconFix[];
+  } catch {
+    return [];
+  }
+}
 
 export function readSeal(code: string): string | null {
   return localStorage.getItem(`vigiemorse.seal.${code}`);
@@ -68,8 +101,27 @@ export const DEFAULT_SETTINGS: Settings = {
   rhythm: DEMO_RHYTHM,
   camouflage: "calculator",
   callerName: "Maman",
-  armed: false,
+  armed: DEFAULT_FEATURES.armed,
   city: "paris",
+  beaconEnabled: DEFAULT_FEATURES.beaconEnabled,
+  beaconEndpoint: "",
+  findHubEndpoint: "",
+  tagTrackUrl: "",
+  allowDirectCall: DEFAULT_FEATURES.allowDirectCall,
+  allowDirectSms: DEFAULT_FEATURES.allowDirectSms,
+  ntfyUrl: "",
+  crowdEnabled: DEFAULT_FEATURES.crowdEnabled,
+  meshEnabled: DEFAULT_FEATURES.meshEnabled,
+  channelsEnabled: DEFAULT_FEATURES.channelsEnabled,
+  unifiedPushEnabled: DEFAULT_FEATURES.unifiedPushEnabled,
+  e2ePositions: DEFAULT_FEATURES.e2ePositions,
+  autoArmEnabled: DEFAULT_FEATURES.autoArmEnabled,
+  autoArmPaused: false,
+  rhythmAutocalibrate: DEFAULT_FEATURES.rhythmAutocalibrate,
+  findHubGuidance: DEFAULT_FEATURES.findHubGuidance,
+  gadgetbridgeEnabled: DEFAULT_FEATURES.gadgetbridgeEnabled,
+  helpAlarm: DEFAULT_FEATURES.helpAlarm,
+  rootBeaconAuto: DEFAULT_FEATURES.rootBeaconAuto,
 };
 
 function loadSettings(): Settings {
@@ -100,6 +152,7 @@ interface VigieValue {
   cancelUntil: number | null;
   submitCancelPin: (pin: string) => void;
   confirmSend: () => void;
+  beginCountdown: (input: { trigger: PublicAlert["trigger"]; role: PublicAlert["role"]; duress?: boolean }, onSent?: () => void) => void;
   sendAlert: (input: { trigger: PublicAlert["trigger"]; role: PublicAlert["role"]; duress?: boolean }) => Promise<void>;
   closeWithPin: (pin: string) => Promise<"closed" | "decoy" | "rejected">;
   escalate: () => Promise<void>;
@@ -136,6 +189,8 @@ export function VigieProvider({ children }: { children: ReactNode }) {
   });
   const tapRef = useRef<(at: number) => void>(() => {});
   const sendAlertRef = useRef<(input: { trigger: PublicAlert["trigger"]; role: PublicAlert["role"]; duress?: boolean }) => Promise<void>>(async () => {});
+  const pendingSend = useRef<{ trigger: PublicAlert["trigger"]; role: PublicAlert["role"]; duress?: boolean } | null>(null);
+  const pendingDone = useRef<(() => void) | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const here = position ?? { ...CITIES[settings.city], accuracy: 40 };
@@ -185,8 +240,10 @@ export function VigieProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void VigieNative.setArmed({ armed: settings.armed }).catch(() => undefined);
-    const subscription = VigieNative.addListener("trigger", () => {
-      void sendAlertRef.current({ trigger: "manual", role: "victim" });
+    const subscription = VigieNative.addListener("trigger", (event) => {
+      if (event.source === "gadgetbridge" && !settingsRef.current.gadgetbridgeEnabled) return;
+      pendingSend.current = { trigger: "manual", role: "victim" };
+      setCancelUntil(Date.now() + CANCEL_WINDOW_MS);
     });
     return () => {
       void subscription.then((handle) => handle.remove());
@@ -216,7 +273,8 @@ export function VigieProvider({ children }: { children: ReactNode }) {
       if (outcome === "due" || outcome === "duress-due") {
         localStorage.setItem(JOURNEY_KEY, "null");
         setJourney(null);
-        void sendAlert({ trigger: "timer", role: "victim", duress: outcome === "duress-due" });
+        pendingSend.current = { trigger: "timer", role: "victim", duress: outcome === "duress-due" };
+        setCancelUntil(Date.now() + CANCEL_WINDOW_MS);
       }
     }, 1000);
     const onOnline = () => void flushQueue();
@@ -230,10 +288,19 @@ export function VigieProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!backend || !alert?.liveTracking) return;
     const timer = window.setInterval(() => {
+      const coarse = coarseForPerimeter(here.lat, here.lng);
+      const timestamp = new Date().toISOString();
+      const fix = settingsRef.current.e2ePositions
+        ? { lat: coarse.lat, lng: coarse.lng, accuracy: coarse.accuracy, timestamp }
+        : { lat: here.lat, lng: here.lng, accuracy: here.accuracy, timestamp };
       void backend
-        .pushLocation(alert.code, { ...here, timestamp: new Date().toISOString() })
-        .then((next) => {
+        .pushLocation(alert.code, fix)
+        .then(async (next) => {
           if (next) setAlert(next);
+          const key = readSeal(alert.code);
+          if (!key) return;
+          const sealed = await sealBytes(await importSealKey(key), new TextEncoder().encode(JSON.stringify({ lat: here.lat, lng: here.lng, accuracy: here.accuracy })));
+          await backend.addNote(alert.code, `position-scellee:${bytesToBase64(sealed)}`);
         })
         .catch(() => setNotice("Position en attente de réseau."));
     }, 5000);
@@ -265,15 +332,38 @@ export function VigieProvider({ children }: { children: ReactNode }) {
     if (!cancelUntil) return;
     const timer = window.setInterval(() => {
       if (Date.now() >= cancelUntil) {
+        const pending = pendingSend.current ?? { trigger: "morse" as const, role: "victim" as const };
+        const done = pendingDone.current;
+        pendingSend.current = null;
+        pendingDone.current = null;
         setCancelUntil(null);
-        void sendAlert({ trigger: "morse", role: "victim" });
+        void sendAlert(pending).then(() => done?.());
       }
     }, 200);
     return () => window.clearInterval(timer);
   }, [cancelUntil]);
 
+  useEffect(() => {
+    const decision = shouldAutoArm({
+      enabled: settings.autoArmEnabled,
+      paused: settings.autoArmPaused,
+      insideSafe: false,
+    });
+    if (decision === "arm" && !settings.armed) updateSettings({ armed: true, autoArmPaused: false });
+  }, [settings.autoArmEnabled, settings.autoArmPaused, settings.armed]);
+
+  useEffect(() => {
+    if (!settings.rootBeaconAuto || !Capacitor.isNativePlatform()) return;
+    void VigieNative.probeRoot()
+      .then((result) => {
+        if (result.rooted) setNotice("Root détecté. Le mode balise téléphone est actif, et ne fait rien si le Bluetooth le refuse.");
+      })
+      .catch(() => undefined);
+  }, [settings.rootBeaconAuto]);
+
   function updateSettings(patch: Partial<Settings>) {
-    const next = { ...settingsRef.current, ...patch };
+    const armedPatch = "armed" in patch && !("autoArmPaused" in patch) ? { ...patch, autoArmPaused: patch.armed === false } : patch;
+    const next = { ...settingsRef.current, ...armedPatch };
     setSettings(next);
     if (!backend || backend.mode === "local") return;
     const contacts = loadContacts(next);
@@ -314,6 +404,8 @@ export function VigieProvider({ children }: { children: ReactNode }) {
       persist48h: current.persist48h,
       contacts,
     });
+    const coarse = coarseForPerimeter(here.lat, here.lng);
+    const published = current.e2ePositions ? coarse : { lat: here.lat, lng: here.lng, accuracy: here.accuracy };
     let created = await backend.createAlert({
       trigger: input.trigger,
       role: input.role,
@@ -327,7 +419,9 @@ export function VigieProvider({ children }: { children: ReactNode }) {
       delayMs: current.escalationDelayMs,
       normalPin: current.normalPin,
       duressPin: current.duressPin,
-      ...here,
+      lat: published.lat,
+      lng: published.lng,
+      accuracy: published.accuracy,
     });
     if (input.trigger === "community") {
       const escalated = await backend.escalate(created.code);
@@ -335,6 +429,35 @@ export function VigieProvider({ children }: { children: ReactNode }) {
     }
     const seal = await createSealKey();
     localStorage.setItem(`vigiemorse.seal.${created.code}`, seal.raw);
+    if (current.e2ePositions) {
+      const precise = await sealBytes(seal.key, new TextEncoder().encode(JSON.stringify({ lat: here.lat, lng: here.lng, accuracy: here.accuracy })));
+      await backend.addNote(created.code, `position-scellee:${bytesToBase64(precise)}`);
+    }
+    const fixes = readBeaconFixes();
+    const url = `${appOrigin()}/watch/${created.code}#k=${encodeURIComponent(seal.raw)}`;
+    const dispatched = await dispatchAlert({
+      code: created.code,
+      name: current.displayName,
+      phone: current.phone,
+      note: current.note,
+      url,
+      preciseLat: here.lat,
+      preciseLng: here.lng,
+      tagUrl: current.tagTrackUrl,
+      beaconEnabled: current.beaconEnabled && current.channelsEnabled,
+      beaconFixes: fixes,
+      allowDirectCall: current.allowDirectCall,
+      allowDirectSms: current.allowDirectSms,
+      ntfyUrl: current.unifiedPushEnabled ? current.ntfyUrl : "",
+      meshEnabled: current.meshEnabled && current.channelsEnabled,
+      crowdEnabled: current.crowdEnabled && current.channelsEnabled,
+      channelsEnabled: current.channelsEnabled,
+      native: Capacitor.isNativePlatform(),
+    }).catch(() => null);
+    if (dispatched) {
+      const noted = await backend.addNote(created.code, channelEvidence(dispatched.log));
+      if (noted) created = noted;
+    }
     setAlert(created);
     localStorage.setItem("vigiemorse.active", created.code);
     if (input.duress) setNotice("Écran anodin affiché. Le suivi continue pour vos proches.");
@@ -357,11 +480,15 @@ export function VigieProvider({ children }: { children: ReactNode }) {
   function submitCancelPin(pin: string) {
     const current = settingsRef.current;
     if (pin === current.normalPin) {
+      pendingSend.current = null;
+      pendingDone.current = null;
       setCancelUntil(null);
-      setNotice("Déclenchement annulé.");
+      setNotice("Déclenchement annulé. Aucun appel ni SMS n'est parti.");
       return;
     }
     if (pin === current.duressPin && current.duressPin !== current.normalPin) {
+      pendingSend.current = null;
+      pendingDone.current = null;
       setCancelUntil(null);
       void sendAlert({ trigger: "morse", role: "victim", duress: true });
       return;
@@ -414,13 +541,23 @@ export function VigieProvider({ children }: { children: ReactNode }) {
       },
       onRhythmMatched: () => {
         navigator.vibrate?.([20, 40, 20]);
-        setCancelUntil(Date.now() + 8000);
+        pendingSend.current = { trigger: "morse", role: "victim" };
+        setCancelUntil(Date.now() + CANCEL_WINDOW_MS);
       },
       cancelUntil,
       submitCancelPin,
       confirmSend: () => {
+        const pending = pendingSend.current ?? { trigger: "morse" as const, role: "victim" as const };
+        const done = pendingDone.current;
+        pendingSend.current = null;
+        pendingDone.current = null;
         setCancelUntil(null);
-        void sendAlert({ trigger: "morse", role: "victim" });
+        void sendAlert(pending).then(() => done?.());
+      },
+      beginCountdown: (input, onSent) => {
+        pendingSend.current = input;
+        pendingDone.current = onSent ?? null;
+        setCancelUntil(Date.now() + CANCEL_WINDOW_MS);
       },
       sendAlert,
       closeWithPin,

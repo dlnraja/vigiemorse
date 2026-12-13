@@ -149,6 +149,16 @@ app.post("/api/alerts/:code/location", (req, res) => {
   }
 });
 
+app.post("/api/alerts/:code/note", (req, res) => {
+  try {
+    const alert = store.addNote(String(req.params.code), String(req.body?.text ?? ""));
+    broadcast(alert);
+    res.json({ alert });
+  } catch (error) {
+    res.status(404).json({ error: error instanceof Error ? error.message : "Note refusée." });
+  }
+});
+
 app.post("/api/alerts/:code/audio", (req, res) => {
   try {
     const base64 = String(req.body?.base64 ?? "");

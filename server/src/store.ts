@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   acknowledgeAlert,
   addAudio,
+  addNote,
   addChat,
   addPosition,
   applyAlertPin,
@@ -222,6 +223,10 @@ export class Store {
       this.save();
     }
     return { alert: toPublic(this.db.alerts[code]), accepted: result.accepted };
+  }
+
+  addNote(code: string, text: string, now = Date.now()): PublicAlert {
+    return this.mutate(code, (alert) => addNote(alert, text, now));
   }
 
   addAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean, now = Date.now(), scream = false): PublicAlert {

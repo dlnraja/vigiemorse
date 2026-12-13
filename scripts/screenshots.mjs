@@ -24,6 +24,10 @@ async function shot(name) {
   console.log("shot", name);
 }
 
+await page.goto(`${base}/activer`, { waitUntil: "networkidle" });
+await page.getByRole("heading", { name: "Tout activer" }).waitFor();
+await shot("16-activer");
+
 await page.goto(base, { waitUntil: "networkidle" });
 await page.getByRole("heading", { name: /Un rythme/ }).waitFor();
 await shot("01-accueil");
@@ -33,7 +37,8 @@ await page.getByRole("heading", { name: "Votre rythme" }).waitFor();
 await shot("02-rythme");
 
 await page.goto(`${base}/armer`, { waitUntil: "domcontentloaded" });
-await page.getByRole("button", { name: "Activer le déclenchement" }).click();
+const armButton = page.getByRole("button", { name: "Activer le déclenchement" });
+if (await armButton.count()) await armButton.click();
 await page.getByRole("button", { name: /Zone discrète/ }).waitFor();
 await page.waitForTimeout(400);
 await shot("03-armement");

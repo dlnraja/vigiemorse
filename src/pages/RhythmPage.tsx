@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { autocalibrateTolerance } from "../shared/features";
 import { DEMO_RHYTHM, RhythmGuard, learnRhythm } from "../shared/morse";
 import { useVigie } from "../state";
 
@@ -21,7 +22,10 @@ export function RhythmPage() {
       setMessage(learned && !learned.ok ? "Rythme refusé : pause trop longue ou tempo illisible." : "Tapez encore.");
       return;
     }
-    updateSettings({ rhythm: learned.template });
+    updateSettings({
+      rhythm: learned.template,
+      tolerance: settings.rhythmAutocalibrate ? autocalibrateTolerance(settings.tolerance, 1) : settings.tolerance,
+    });
     const guard = new RhythmGuard(learned.template, { tolerance: settings.tolerance, idleCutoffMs: settings.idleCutoffMs });
     setMessage(learned.advice === "recommended" ? "Rythme enregistré. Rejouez-le pour confirmer." : "Enregistré. Sept à neuf frappes restent plus sûres.");
     setTaps([]);

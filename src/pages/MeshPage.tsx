@@ -24,7 +24,7 @@ export function MeshPage() {
   }
 
   async function publish() {
-    const packet = { code: alert?.code ?? "VGM-DEMO", lat: here.lat, lng: here.lng };
+    const packet = { code: alert?.code ?? "VGM-DEMO", lat: here.lat, lng: here.lng, ttl: 4 };
     const payload = bytesToBase64(encodeMesh(packet));
     const native = await VigieNative.advertise({ payload }).catch(() => ({ mode: "simulation" }));
     if (native.mode === "simulation") {

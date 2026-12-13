@@ -1,11 +1,12 @@
 import { Link, useNavigate } from "react-router-dom";
 import { HoldButton } from "../components/ui";
+import { onboardingDone } from "./OnboardingPage";
 import { CITIES } from "../shared/demoData";
 import { useVigie } from "../state";
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { settings, alert, discreet, mode, here, usingDemoPosition, sendAlert, notice } = useVigie();
+  const { settings, alert, discreet, mode, here, usingDemoPosition, beginCountdown, notice } = useVigie();
   const city = CITIES[settings.city].name;
   return (
     <main className="page" data-testid="home-screen">
@@ -37,7 +38,8 @@ export function HomePage() {
         </section>
       )}
       <div className="stack">
-        <Link className="btn-brass" to="/armer">{settings.armed ? "Déclenchement armé" : "Activer le déclenchement"}</Link>
+        {!onboardingDone() && <Link className="btn-brass" to="/activer">Tout activer</Link>}
+        <Link className="btn-ghost" to="/armer">{settings.armed ? "Déclenchement armé" : "Activer le déclenchement"}</Link>
         <div className="grid-2">
           <Link className="btn-ghost" to="/trajet">Trajet sécurisé</Link>
           <Link className="btn-ghost" to="/outils">Outils</Link>
@@ -46,8 +48,8 @@ export function HomePage() {
           <h2>Périmètre</h2>
           <p className="lede">Appui long de 2 secondes. Jusqu'à 50 aidants vérifiés, sans plafond de distance.</p>
           <div className="stack">
-            <HoldButton label="Je suis en danger" onHold={() => void sendAlert({ trigger: "community", role: "victim" }).then(() => navigate("/alerte"))} />
-            <HoldButton label="Je suis témoin" tone="brass" onHold={() => void sendAlert({ trigger: "community", role: "witness" }).then(() => navigate("/alerte"))} />
+            <HoldButton label="Je suis en danger" onHold={() => beginCountdown({ trigger: "community", role: "victim" }, () => navigate("/alerte"))} />
+            <HoldButton label="Je suis témoin" tone="brass" onHold={() => beginCountdown({ trigger: "community", role: "witness" }, () => navigate("/alerte"))} />
           </div>
         </section>
         {notice && !discreet && <p className="lede">{notice}</p>}

@@ -327,6 +327,17 @@ export function addAudio(
   };
 }
 
+export function addNote(alert: AlertRecord, text: string, now: number): AlertRecord {
+  const timestamp = new Date(now).toISOString();
+  const entry = sealEntry(alert.evidence.at(-1) ?? null, {
+    type: "meta",
+    timestamp,
+    content: text.slice(0, 4000),
+    meta: "canaux",
+  });
+  return { ...alert, evidence: [...alert.evidence, entry] };
+}
+
 export function applyAlertPin(alert: AlertRecord, pin: string, secrets: PinSecrets, now: number): { alert: AlertRecord; screen: PinScreen } {
   const effect = applyPin(lifeOf(alert), pin, secrets, now);
   if (effect.screen === "rejected") return { alert, screen: "rejected" };

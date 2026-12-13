@@ -1,0 +1,1 @@
+Canaux, relais, chiffrement, auto-armement, alarme, montre et balise Find My / Find Hub sont actifs dès l'installation. Un écran demande toutes les permissions d'un coup et coupe seulement ce qui est refusé. Dix secondes pour annuler avant un appel ou un SMS. Le mode root ne fait rien sans root.

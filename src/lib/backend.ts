@@ -1,6 +1,7 @@
 import {
   acknowledgeAlert,
   addAudio,
+  addNote,
   addChat,
   addPosition,
   applyAlertPin,
@@ -75,6 +76,7 @@ export interface Backend {
   getAlert(code: string): Promise<PublicAlert | null>;
   pushLocation(code: string, fix: { lat: number; lng: number; accuracy: number; timestamp: string }): Promise<PublicAlert | null>;
   pushAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean, scream?: boolean): Promise<void>;
+  addNote(code: string, text: string): Promise<PublicAlert | null>;
   applyPin(code: string, deviceId: string, pin: string, secrets: { normal: string; duress: string }): Promise<{ screen: PinScreen; alert: PublicAlert | null }>;
   ack(code: string, name: string, stopEscalation: boolean): Promise<PublicAlert | null>;
   chat(code: string, author: string, role: AlertRecord["chats"][number]["role"], text: string): Promise<PublicAlert | null>;
@@ -222,6 +224,15 @@ class LocalBackend implements Backend {
     if (!current) return null;
     const result = addPosition(current, fix, Date.now());
     if (result.accepted) this.write(db, (db.alerts[code] = result.alert));
+    return toPublic(db.alerts[code]);
+  }
+
+  async addNote(code: string, text: string) {
+    const db = loadDb();
+    const current = db.alerts[code];
+    if (!current) return null;
+    db.alerts[code] = addNote(current, text, Date.now());
+    this.write(db, db.alerts[code]);
     return toPublic(db.alerts[code]);
   }
 
@@ -428,6 +439,16 @@ class RemoteBackend implements Backend {
       if (!(error instanceof OfflineError)) throw error;
       remember(`/api/alerts/${code}/location`, fix);
       return this.local.pushLocation(code, fix);
+    }
+  }
+
+  async addNote(code: string, text: string) {
+    try {
+      const data = await http<{ alert: PublicAlert }>(`/api/alerts/${code}/note`, { text });
+      return data.alert;
+    } catch (error) {
+      if (!(error instanceof OfflineError)) throw error;
+      return this.local.addNote(code, text);
     }
   }
 

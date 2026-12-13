@@ -27,7 +27,9 @@ Demander de l'aide sans déverrouiller l'écran, sans parler, et sans exiger une
 - Profils pour un trajet de nuit, un travail isolé, un adolescent ou un témoin, et étalonnage bureau / poche / sac.
 - Accompagnement de trajet sans déclencher l'alerte.
 - Relais hors réseau en Bluetooth LE sur Android, découverte Wi-Fi Direct, et simulation étiquetée dans le navigateur. Trois appuis volume dans l'APK déclenchent aussi l'alerte.
-- Fonctionne seule sur le téléphone, et avec un serveur temps réel lorsqu'il est disponible. Aucun service Google.
+- Fonctionne seule sur le téléphone, et avec un serveur temps réel lorsqu'il est disponible. Aucun service Google dans l'application.
+- Les canaux utiles sont actifs dès l'ouverture. Un écran « Tout activer » demande les permissions ; un refus ne coupe que l'accès concerné. Dix secondes s'affichent avant un appel ou un SMS automatique.
+- Balise Find My / Find Hub proposée avec un compte secondaire. Sans root, le téléphone n'émet pas lui-même.
 
 ### Confidentialité
 
