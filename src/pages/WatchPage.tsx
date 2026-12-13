@@ -3,6 +3,8 @@ import { useParams } from "react-router-dom";
 import { MapView } from "../components/MapView";
 import { appOrigin, formatClock, formatDistance } from "../lib/format";
 import { base64ToBytes } from "../lib/wav";
+import { importSealKey, isSealed, openBytes } from "../shared/e2e";
+import { readSeal } from "../state";
 import { sms114Body, smsHref, trustedSmsBody } from "../shared/sms";
 import { HELPER_REMINDER } from "../shared/demoData";
 import type { PublicAlert } from "../shared/alertModel";
@@ -37,12 +39,19 @@ export function WatchPage() {
         setAudioOn(true);
         window.setTimeout(() => setAudioOn(false), 4000);
         if (!audio.base64) return;
-        const wav = base64ToBytes(audio.base64);
+        void (async () => {
+        let wav = base64ToBytes(audio.base64);
+        const keyRaw = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("k") || readSeal(code);
+        if (isSealed(wav) && keyRaw) {
+          const opened = await openBytes(await importSealKey(keyRaw), wav);
+          if (opened) wav = opened;
+        }
         const blob = new Blob([wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) as ArrayBuffer], { type: "audio/wav" });
         const url = URL.createObjectURL(blob);
         const player = new Audio(url);
         void player.play().catch(() => undefined);
         player.onended = () => URL.revokeObjectURL(url);
+        })();
       },
     );
     setConnected(backend.mode === "local");

@@ -111,6 +111,11 @@ export function MorePage() {
     ["/rythme", "Rythme Morse", "Apprendre ou confirmer votre cadence"],
     ["/verifier", "Vérification", "Selfie, pièce d'identité, statuts"],
     ["/reglages", "Réglages", "Proches, PIN, sensibilité, escalade"],
+    ["/profils", "Profils", "Nuit, isolé, adolescent, témoin"],
+    ["/etalonner", "Étalonnage", "Bureau, poche ou sac, sans enregistrement"],
+    ["/accompagnement", "Accompagnement", "Un proche suit le trajet sans alerte"],
+    ["/relais", "Relais hors réseau", "Bluetooth, Wi-Fi Direct ou simulation"],
+    ["/incident", "Carte d'incident", "Texte prêt pour le 114"],
   ];
   return (
     <main className="page">

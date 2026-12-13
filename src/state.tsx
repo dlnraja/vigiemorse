@@ -9,7 +9,10 @@ import type { PublicAlert } from "./shared/alertModel";
 import { bootstrapDevice, connectBackend, flushQueue, type Backend } from "./lib/backend";
 import { appOrigin } from "./lib/format";
 import { startAmbientCapture } from "./lib/capture";
-import { bytesToBase64, toneWav } from "./lib/wav";
+import { toneWav } from "./lib/wav";
+import { createSealKey, importSealKey, sealBytes } from "./shared/e2e";
+import { isScream } from "./shared/scream";
+import { VigieNative } from "./lib/native";
 
 export interface Settings {
   displayName: string;
@@ -32,6 +35,16 @@ export interface Settings {
 const SETTINGS_KEY = "vigiemorse.settings";
 const DEVICE_KEY = "vigiemorse.device";
 const JOURNEY_KEY = "vigiemorse.journey";
+
+export function readSeal(code: string): string | null {
+  return localStorage.getItem(`vigiemorse.seal.${code}`);
+}
+
+async function sealAudio(code: string, bytes: Uint8Array): Promise<Uint8Array> {
+  const raw = readSeal(code);
+  if (!raw) return bytes;
+  return sealBytes(await importSealKey(raw), bytes);
+}
 
 export function deviceId(): string {
   const existing = localStorage.getItem(DEVICE_KEY);
@@ -122,6 +135,7 @@ export function VigieProvider({ children }: { children: ReactNode }) {
     }
   });
   const tapRef = useRef<(at: number) => void>(() => {});
+  const sendAlertRef = useRef<(input: { trigger: PublicAlert["trigger"]; role: PublicAlert["role"]; duress?: boolean }) => Promise<void>>(async () => {});
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const here = position ?? { ...CITIES[settings.city], accuracy: 40 };
@@ -168,6 +182,16 @@ export function VigieProvider({ children }: { children: ReactNode }) {
       stop = true;
     };
   }, []);
+
+  useEffect(() => {
+    void VigieNative.setArmed({ armed: settings.armed }).catch(() => undefined);
+    const subscription = VigieNative.addListener("trigger", () => {
+      void sendAlertRef.current({ trigger: "manual", role: "victim" });
+    });
+    return () => {
+      void subscription.then((handle) => handle.remove());
+    };
+  }, [settings.armed]);
 
   useEffect(() => {
     if (!navigator.geolocation) return;
@@ -220,8 +244,11 @@ export function VigieProvider({ children }: { children: ReactNode }) {
     if (!backend || !alert?.liveTracking) return;
     let stop = () => {};
     let cancelled = false;
-    void startAmbientCapture((bytes) => {
-      void backend.pushAudio(alert.code, bytes, new Date().toISOString(), false).catch(() => undefined);
+    void startAmbientCapture((bytes, rms) => {
+      const scream = isScream(rms, 0.02, settingsRef.current.sensitivity);
+      void sealAudio(alert.code, bytes)
+        .then((sealed) => backend.pushAudio(alert.code, sealed, new Date().toISOString(), false, scream))
+        .catch(() => undefined);
     })
       .then((cleanup) => {
         if (cancelled) cleanup();
@@ -306,6 +333,8 @@ export function VigieProvider({ children }: { children: ReactNode }) {
       const escalated = await backend.escalate(created.code);
       if (escalated) created = escalated;
     }
+    const seal = await createSealKey();
+    localStorage.setItem(`vigiemorse.seal.${created.code}`, seal.raw);
     setAlert(created);
     localStorage.setItem("vigiemorse.active", created.code);
     if (input.duress) setNotice("Écran anodin affiché. Le suivi continue pour vos proches.");
@@ -352,6 +381,8 @@ export function VigieProvider({ children }: { children: ReactNode }) {
     }
     return "rejected" as const;
   }
+
+  sendAlertRef.current = sendAlert;
 
   const value = useMemo<VigieValue>(
     () => ({
@@ -400,11 +431,10 @@ export function VigieProvider({ children }: { children: ReactNode }) {
       },
       sendTestClip: async () => {
         if (!backend || !alert) return;
-        const bytes = toneWav();
-        await backend.pushAudio(alert.code, bytes, new Date().toISOString(), true);
+        const bytes = await sealAudio(alert.code, toneWav());
+        await backend.pushAudio(alert.code, bytes, new Date().toISOString(), true, false);
         const next = await backend.getAlert(alert.code);
         if (next) setAlert(next);
-        void bytesToBase64(bytes);
       },
       refresh: async () => {
         if (!backend || !alert) return;

@@ -1,0 +1,1 @@
+SMS, notification and call escalation. Usage profiles, calibration, quiet trip sharing, Bluetooth or simulated relay, AES-GCM audio, an incident card for emergency SMS, and a helper alarm.

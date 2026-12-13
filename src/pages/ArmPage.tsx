@@ -12,7 +12,7 @@ export function ArmPage() {
         <Link className="btn-brass" to="/rythme">Enregistrer un rythme d'abord</Link>
       ) : (
         <div className="stack">
-          <button type="button" className={settings.armed ? "btn-danger" : "btn-brass"} onClick={() => updateSettings({ armed: !settings.armed })}>
+          <button type="button" className={settings.armed ? "btn-danger" : "btn-brass"} onClick={() => { updateSettings({ armed: !settings.armed }); void Notification.requestPermission?.(); }}>
             {settings.armed ? "Désactiver l'écoute" : "Activer le déclenchement"}
           </button>
           {settings.armed && (

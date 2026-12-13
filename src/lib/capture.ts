@@ -32,7 +32,7 @@ class CaptureProcessor extends AudioWorkletProcessor {
 registerProcessor("vigie-capture", CaptureProcessor);
 `;
 
-export async function startAmbientCapture(onWav: (bytes: Uint8Array, sampleRate: number) => void): Promise<() => void> {
+export async function startAmbientCapture(onWav: (bytes: Uint8Array, rms: number) => void): Promise<() => void> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
   const context = new AudioContext();
   const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
@@ -41,7 +41,10 @@ export async function startAmbientCapture(onWav: (bytes: Uint8Array, sampleRate:
   const source = context.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(context, "vigie-capture");
   node.port.onmessage = (event: MessageEvent<Float32Array>) => {
-    onWav(encodeWav(event.data, context.sampleRate), context.sampleRate);
+    let sum = 0;
+    for (const sample of event.data) sum += sample * sample;
+    const rms = Math.sqrt(sum / Math.max(1, event.data.length));
+    onWav(encodeWav(event.data, context.sampleRate), rms);
   };
   source.connect(node);
   return () => {

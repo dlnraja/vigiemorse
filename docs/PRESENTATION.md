@@ -22,9 +22,12 @@ Demander de l'aide sans déverrouiller l'écran, sans parler, et sans exiger une
 - Lien de surveillance en direct : carte, tracé, audio, appels 17 / 112 / 15 / 18 et SMS 114.
 - Escalade vers cinq proches, puis vers les cinquante aidants vérifiés les plus proches, sans plafond de distance.
 - Lieux sûrs et refuges, du plus proche au plus loin.
-- Coffre de preuves audio et GPS chaîné en SHA-256, exportable.
-- PIN de contrainte, camouflage, minuteur de trajet, alarme hors réseau.
-- Fonctionne seule sur le téléphone, et avec un serveur temps réel lorsqu'il est disponible.
+- Coffre de preuves audio et GPS chaîné en SHA-256, exportable. L'audio est chiffré en AES-GCM ; la clé voyage dans le lien, pas sur le serveur.
+- PIN de contrainte, camouflage, minuteur de trajet, alarme hors réseau, faux appel, message discret.
+- Profils pour un trajet de nuit, un travail isolé, un adolescent ou un témoin, et étalonnage bureau / poche / sac.
+- Accompagnement de trajet sans déclencher l'alerte.
+- Relais hors réseau en Bluetooth LE sur Android, découverte Wi-Fi Direct, et simulation étiquetée dans le navigateur. Trois appuis volume dans l'APK déclenchent aussi l'alerte.
+- Fonctionne seule sur le téléphone, et avec un serveur temps réel lorsqu'il est disponible. Aucun service Google.
 
 ### Confidentialité
 
