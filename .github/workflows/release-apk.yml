@@ -21,10 +21,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: android-actions/setup-android@v3
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
+      - name: Compléter le SDK Android du runner
+        run: bash scripts/prepare-android-sdk.sh
       - name: Compiler l'APK
         working-directory: android
         env:
@@ -34,6 +35,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          chmod +x ./gradlew
           if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASSWORD}" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/vigiemorse.jks"
             cat >> app/build.gradle << EOF
@@ -46,11 +48,11 @@ jobs:
           }
           android.buildTypes.release.signingConfig android.signingConfigs.release
           EOF
-            ./gradlew assembleRelease
+            ./gradlew assembleRelease --stacktrace
             mkdir -p "$GITHUB_WORKSPACE/dist-apk"
             cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/dist-apk/VigieMorse.apk"
           else
-            ./gradlew assembleDebug
+            ./gradlew assembleDebug --stacktrace
             mkdir -p "$GITHUB_WORKSPACE/dist-apk"
             cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist-apk/VigieMorse.apk"
           fi
