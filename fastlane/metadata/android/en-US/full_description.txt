@@ -7,3 +7,5 @@ Trusted people open a web link. No account is required. They see live location, 
 From the first trigger, an evidence locker timestamps GPS points and audio clips in a SHA-256 chain. A safe-trip timer, an offline siren, a full-screen message, a fake call and a camouflage mode are included.
 
 The app works on its own and connects to a realtime server when one is available. No Google service is required.
+
+An experimental Find My / Find Hub beacon is on by default and can be turned off in settings. Using it goes against Apple and Google terms: a secondary account is recommended. The phone emits only when root is detected. Otherwise an ESP32 or nRF tag stays optional. Positions come back through a bridge you host, not through an Apple or Google server built into the app.

@@ -106,7 +106,7 @@ Le micro et l'accéléromètre ne servent qu'à repérer des pics. Aucun audio n
 | Protéger l'audio | AES-GCM, clé dans le fragment du lien |
 | Position | Le serveur reçoit une zone d'environ 5 km. Le point précis est chiffré. Le SMS 114 est composé sur l'appareil |
 | Canaux | SMS, appel (opt-in), notification, communauté, BLE multi-sauts, Wi-Fi Direct, Meshtastic, Briar, ntfy, lien de tag |
-| Balise Find My / Find Hub | Module expérimental, éteint par défaut. Balise ESP32 ou nRF. Pont auto-hébergé. Aucun serveur Apple ou Google dans l'APK |
+| Balise Find My / Find Hub | Actif par défaut, avertissement CGU, compte secondaire recommandé. Émission téléphone si root, sinon balise ESP32 ou nRF optionnelle. Pont auto-hébergé |
 
 Les aidants, commerces et refuges livrés avec l'application sont des **données de démonstration**, pas un annuaire réel.
 
@@ -159,9 +159,9 @@ Limites assumées, sans service Google dans l'APK : l'appel et le SMS directs ex
 
 ## Balise expérimentale
 
-Le module « Balise réseaux Find My / Find Hub » est **éteint par défaut**. L'activer est contraire aux conditions d'Apple et de Google. Le compte utilisé pour récupérer les rapports peut être bloqué : utilisez un compte secondaire, jamais le compte principal.
+Le module « Balise réseaux Find My / Find Hub » (OpenHaystack) est **actif par défaut** (`beaconEnabled` vaut `true` dans `DEFAULT_FEATURES`). Vous pouvez le couper dans les réglages. L'utiliser est contraire aux conditions d'Apple et de Google. Le compte qui récupère les rapports peut être bloqué : un compte secondaire est recommandé, jamais le compte principal.
 
-Un téléphone Android non rooté ne peut pas émettre l'annonce : la clé publique est encodée dans l'adresse MAC Bluetooth, et le système ne laisse pas une application la choisir. L'émission n'est possible qu'avec un accès root à la pile Bluetooth (HCI), que l'application ne tente pas. La balise est un ESP32, nRF51 ou nRF52 flashé avec le firmware OpenHaystack ou GoogleFindMyTools. VigieMorse génère la paire P-224, exporte l'en-tête et la clé, et peut envoyer la clé par Web Serial. Le guide est dans `firmware/esp32-findmy`.
+Si `su` répond `uid=0`, le mode root s'active et l'application tente l'émission depuis le téléphone. Sans root, Android ne laisse pas fixer l'adresse MAC BLE qui porte la clé publique : une balise ESP32, nRF51 ou nRF52 flashée avec le firmware OpenHaystack ou GoogleFindMyTools reste optionnelle. VigieMorse génère la paire P-224, exporte l'en-tête et la clé, et peut envoyer la clé par Web Serial. Le guide est dans `firmware/esp32-findmy`. Présentation du principe : [OpenHaystack, suivre un objet via le réseau Find My](https://korben.info/en/openhaystack-track-belongings-apple-find-my-network.html).
 
 Les positions reviennent par un pont que vous hébergez (`deploy/beacon-bridge`). L'application ne contient aucune adresse apple.com ni google.com pour ce module. Les programmes [macless-haystack](https://github.com/dchristl/macless-haystack) et [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) restent en dehors de l'APK et postent leurs résultats sur le pont. Les dernières positions sont ajoutées au dossier et au répartiteur de canaux.
 
@@ -179,11 +179,15 @@ F-Droid : le module reste dans le même build. Il ne parle pas à un réseau non
 | Briar | Fait : intent de partage Android |
 | Reticulum / LXMF | Texte prêt à coller. La pile Python n'est pas embarquée |
 | Gadgetbridge / volume | Fait |
-| Balise Find My / Find Hub | Actif par défaut, avec avertissement et compte secondaire. Émission téléphone seulement si root, sinon ignorée. Pont auto-hébergé. Hors anti-fonction NonFreeNet |
+| Balise Find My / Find Hub | Actif par défaut, avertissement CGU, compte secondaire recommandé. Émission téléphone si root, sinon balise ESP32 ou nRF optionnelle. Pont auto-hébergé. Hors anti-fonction NonFreeNet |
 | Relais, canaux, chiffrement, auto-armement, alarme, montre, SMS et appel | Actifs par défaut. L'écran « Tout activer » demande les permissions ; un refus coupe seulement l'accès manquant. Compte à rebours de 10 s avant appel ou SMS automatique |
 | Mode root | S'active si `su` répond uid=0. Sans root, aucune commande n'est lancée |
 | Montre propriétaire (Wear OS SDK) | Non. Gadgetbridge et les boutons volume couvrent le déclenchement |
 
+## Transparence
+
+Le code a été écrit majoritairement avec des agents IA (Cursor / Grok Bot), puis relu et publié par dlnraja.
+
 ## Distribution
 
-APK, Obtainium, IzzyOnDroid, F-Droid et GitHub Pages sont décrits dans [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md). La licence est MIT, compatible F-Droid.
+GitHub Releases, Obtainium, la PWA sur GitHub Pages, F-Droid (demande d'inclusion en cours) et Huawei AppGallery sont décrits dans [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md). La licence est MIT, compatible F-Droid.

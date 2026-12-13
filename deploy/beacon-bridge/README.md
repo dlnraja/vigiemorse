@@ -8,7 +8,9 @@ docker compose -f deploy/beacon-bridge/docker-compose.yml up
 
 Puis, dans l'application, indiquez `http://127.0.0.1:8788`.
 
-Pour obtenir des rapports Find My, lancez vous-même [macless-haystack](https://github.com/dchristl/macless-haystack) avec un compte Apple secondaire. Pour Find Hub, lancez vous-même [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools). Envoyez ensuite chaque position :
+Le module est actif par défaut dans VigieMorse. Ce pont ne parle ni à Apple ni à Google. Pour obtenir des rapports Find My, lancez vous-même [macless-haystack](https://github.com/dchristl/macless-haystack) avec un compte Apple secondaire. Pour Find Hub, lancez vous-même [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools). Sans root, le téléphone n'émet pas : une balise ESP32 ou nRF reste optionnelle. Présentation : https://korben.info/en/openhaystack-track-belongings-apple-find-my-network.html
+
+Envoyez ensuite chaque position :
 
 ```bash
 curl -X POST http://127.0.0.1:8788/positions \

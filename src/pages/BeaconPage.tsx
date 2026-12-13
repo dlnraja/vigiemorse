@@ -19,7 +19,7 @@ export function BeaconPage() {
   const [accepted, setAccepted] = useState(settings.beaconEnabled);
   const [beacon, setBeacon] = useState<FindMyBeacon | null>(null);
   const [fixes, setFixes] = useState<BeaconFix[]>([]);
-  const [message, setMessage] = useState("Le module est éteint tant que vous n'avez pas lu l'avertissement.");
+  const [message, setMessage] = useState("Le module est actif. Un compte secondaire est recommandé. Sans root, le téléphone n'émet pas : une balise ESP32 ou nRF reste optionnelle.");
   const emission = phoneEmissionCapability();
 
   function download(name: string, content: string) {
@@ -72,6 +72,7 @@ export function BeaconPage() {
       <section className="card">
         {BEACON_WARNING.map((line) => <p key={line}>{line}</p>)}
         <p>{emission.reason}</p>
+        <p>Référence : <a href="https://korben.info/en/openhaystack-track-belongings-apple-find-my-network.html">OpenHaystack, suivre un objet via le réseau Find My</a>.</p>
         <label className="row">
           <input type="checkbox" checked={accepted} onChange={(event) => { setAccepted(event.target.checked); updateSettings({ beaconEnabled: event.target.checked }); }} />
           Je comprends les risques et j'utilise un compte secondaire

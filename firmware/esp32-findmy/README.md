@@ -1,6 +1,6 @@
 # Balise ESP32 expérimentale
 
-Ce croquis émet l'annonce BLE publiée par OpenHaystack. Il ne parle pas à Apple. Les iPhone alentour peuvent relayer l'annonce sur le réseau Find My ; récupérer la position exige un pont macless-haystack et un compte Apple secondaire.
+Ce croquis émet l'annonce BLE publiée par OpenHaystack. Il ne parle pas à Apple. Les iPhone alentour peuvent relayer l'annonce sur le réseau Find My ; récupérer la position exige un pont macless-haystack et un compte Apple secondaire. Dans l'application, le module est actif par défaut : le téléphone n'émet que si un root est détecté, et cette balise matérielle reste optionnelle. Présentation : https://korben.info/en/openhaystack-track-belongings-apple-find-my-network.html
 
 1. Dans VigieMorse, activez le module expérimental et téléchargez `vigie_beacon.h`.
 2. Copiez les tableaux dans `vigie_beacon.ino`.
