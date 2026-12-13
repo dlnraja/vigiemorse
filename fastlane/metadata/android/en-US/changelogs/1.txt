@@ -1,0 +1,1 @@
+First release: discreet rhythm trigger, live watch page, nearby help, safe places, and a SHA-256 evidence locker.

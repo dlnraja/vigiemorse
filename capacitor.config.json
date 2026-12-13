@@ -1,0 +1,11 @@
+{
+  "appId": "fr.vigiemorse.app",
+  "appName": "VigieMorse",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#0c1210"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

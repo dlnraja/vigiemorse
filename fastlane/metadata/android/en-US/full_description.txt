@@ -1,0 +1,9 @@
+VigieMorse is a personal-safety app for asking for help without unlocking the phone or speaking. The interface is in French.
+
+Tap a private rhythm near the phone, in a pocket or a bag. Listening stays on the device: no audio is stored before the trigger. A short window lets you cancel with a PIN. A duress PIN shows an ordinary screen while tracking continues.
+
+Trusted people open a web link. No account is required. They see live location, a path, ambient audio, and a card ready for emergency services. If nobody acknowledges, the alert reaches the nearest verified helpers, with no hard distance cap, and shows safe places on the map.
+
+From the first trigger, an evidence locker timestamps GPS points and audio clips in a SHA-256 chain. A safe-trip timer, an offline siren, a full-screen message, a fake call and a camouflage mode are included.
+
+The app works on its own and connects to a realtime server when one is available. No Google service is required.

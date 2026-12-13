@@ -1,0 +1,1 @@
+Première version : rythme discret, surveillance en direct, entraide de proximité, lieux sûrs et coffre de preuves SHA-256.

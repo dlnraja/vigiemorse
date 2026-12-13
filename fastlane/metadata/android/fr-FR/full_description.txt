@@ -1,0 +1,9 @@
+VigieMorse est une application de sécurité personnelle, pensée pour demander de l'aide sans déverrouiller l'écran ni parler.
+
+Tapez un rythme qui n'appartient qu'à vous, près du téléphone, dans une poche ou un sac. L'écoute reste locale : aucun son n'est enregistré avant le déclenchement. Une courte fenêtre permet d'annuler avec un PIN. Le PIN de contrainte affiche un écran anodin tout en poursuivant le suivi.
+
+Vos proches reçoivent un lien web, sans créer de compte. Ils voient la position, le tracé, un flux audio ambiant et une fiche prête pour les secours (17, 112, 15, 18 et SMS 114). S'ils ne répondent pas, l'alerte s'élargit aux aidants vérifiés les plus proches, sans plafond de distance, et aux lieux sûrs signalés sur la carte.
+
+Dès l'alerte, un coffre de preuves horodate les points GPS et les extraits audio dans une chaîne SHA-256. Un minuteur de trajet, une alarme hors réseau, un message plein écran, un faux appel et un mode camouflage complètent le dispositif.
+
+L'application fonctionne seule, sur le téléphone, et se relie à un serveur temps réel lorsqu'il est disponible. Aucun service Google n'est requis.
