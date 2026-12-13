@@ -68,7 +68,7 @@ export function OnboardingPage() {
       <section className="card">
         <p>Le rythme, le relais, les canaux, le chiffrement de la position, l'auto-armement, l'alarme d'aide et la montre sont déjà prêts.</p>
         <p>Android demandera le Bluetooth, les SMS et les appels à la première alerte. Si vous refusez, VigieMorse prépare un lien à la place.</p>
-        <p>La balise Find My / Find Hub est contraire aux conditions d'Apple et de Google. Utilisez un compte secondaire : le compte principal peut être bloqué. Sans cet accord, la balise reste éteinte.</p>
+        <p>La balise Find My / Find Hub est active par défaut. C'est contraire aux conditions d'Apple et de Google : un compte secondaire est recommandé, le compte principal peut être bloqué. Si vous refusez ce compte ici, la balise est coupée. Avec un root détecté, le téléphone tente d'émettre ; sinon une balise ESP32 ou nRF reste optionnelle, et les positions passent par votre pont.</p>
         <p>Avant un appel ou un SMS automatique, un compte à rebours de 10 secondes s'affiche. Le PIN normal annule. Le PIN de contrainte ne change pas.</p>
       </section>
       <div className="stack">

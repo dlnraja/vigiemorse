@@ -2,11 +2,11 @@ import { p224 } from "./p224";
 import { bytesToBase64 } from "./e2e";
 
 export const BEACON_WARNING = [
-  "Module expérimental, désactivé par défaut.",
+  "Module expérimental, actif par défaut. Vous pouvez le couper dans les réglages.",
   "Émettre une balise sur le réseau Find My d'Apple ou Find Hub de Google est contraire à leurs conditions d'utilisation.",
-  "Le compte Apple ou Google utilisé pour récupérer les rapports peut être bloqué. Utilisez un compte secondaire, jamais le compte principal.",
-  "VigieMorse ne contacte pas Apple ni Google. Seul un pont que vous hébergez le fait.",
-  "Un téléphone Android non rooté ne peut pas émettre cette balise : l'adresse MAC BLE doit porter le début de la clé publique, et Android ne permet pas de la fixer.",
+  "Le compte Apple ou Google utilisé pour récupérer les rapports peut être bloqué. Un compte secondaire est recommandé, jamais le compte principal.",
+  "VigieMorse ne contacte pas Apple ni Google. Les positions reviennent par un pont que vous hébergez.",
+  "Si un root est détecté, l'application tente l'émission depuis le téléphone. Sinon, une balise ESP32 ou nRF reste optionnelle : l'adresse MAC BLE doit porter le début de la clé publique, et Android ne permet pas de la fixer sans root.",
 ];
 
 export interface FindMyBeacon {
@@ -20,7 +20,7 @@ export function phoneEmissionCapability(): { possible: false; reason: string } {
   return {
     possible: false,
     reason:
-      "Android n'offre pas d'API publique pour choisir l'adresse MAC BLE. L'émission Find My exige que cette adresse soit le préfixe de la clé publique (bits de poids fort à 11). Sans root et sans accès HCI (btmgmt), le téléphone ne peut pas émettre. VigieMorse ne lance pas de commande root. La balise est un ESP32 ou un nRF flashé.",
+      "Sans root, Android n'offre pas d'API publique pour choisir l'adresse MAC BLE, alors que l'émission Find My exige que cette adresse soit le préfixe de la clé publique. Le mode root s'active seulement si su répond uid=0, et l'émission reste sans effet si la pile Bluetooth la refuse. Une balise ESP32 ou nRF flashée est alors l'option.",
   };
 }
 

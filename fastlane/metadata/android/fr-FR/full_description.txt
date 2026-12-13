@@ -7,3 +7,5 @@ Vos proches reçoivent un lien web, sans créer de compte. Ils voient la positio
 Dès l'alerte, un coffre de preuves horodate les points GPS et les extraits audio dans une chaîne SHA-256. Un minuteur de trajet, une alarme hors réseau, un message plein écran, un faux appel et un mode camouflage complètent le dispositif.
 
 L'application fonctionne seule, sur le téléphone, et se relie à un serveur temps réel lorsqu'il est disponible. Aucun service Google n'est requis.
+
+Une balise expérimentale Find My / Find Hub est active par défaut et se coupe dans les réglages. Cet usage est contraire aux conditions d'Apple et de Google : un compte secondaire est recommandé. Le téléphone n'émet que si un root est détecté. Sinon, une balise ESP32 ou nRF reste optionnelle. Les positions reviennent par un pont que vous hébergez, pas par un serveur Apple ou Google intégré à l'application.

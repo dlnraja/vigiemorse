@@ -50,7 +50,7 @@ La recette prête à proposer est [fdroid/fr.vigiemorse.app.yml](../fdroid/fr.vi
 
 F-Droid compile et signe lui-même. La recette ne télécharge pas de binaire propriétaire. Le dépôt Maven Google reste celui des bibliothèques AndroidX, sans plugin `google-services`.
 
-Le module expérimental de balise Find My / Find Hub est dans le même APK, actif par défaut, et se coupe dans les réglages. Il n'appelle aucun hôte Apple ou Google : la personne saisit l'adresse de son pont. L'émission depuis le téléphone ne part que si un root est détecté, sinon elle est ignorée. L'anti-fonction NonFreeNet n'est pas déclarée, et il n'y a pas de flavor séparé. Les firmwares et les clients macless-haystack / GoogleFindMyTools restent hors de l'APK.
+Le module expérimental de balise Find My / Find Hub est dans le même APK, actif par défaut, et se coupe dans les réglages. L'usage est contraire aux conditions d'Apple et de Google : un compte secondaire est recommandé. Il n'appelle aucun hôte Apple ou Google : la personne saisit l'adresse de son pont auto-hébergé. L'émission depuis le téléphone ne part que si un root est détecté ; sinon une balise ESP32 ou nRF reste optionnelle. L'anti-fonction NonFreeNet n'est pas déclarée, et il n'y a pas de flavor séparé. Les firmwares et les clients macless-haystack / GoogleFindMyTools restent hors de l'APK. Référence : https://korben.info/en/openhaystack-track-belongings-apple-find-my-network.html
 
 Avant la demande, pousser l'étiquette `v1.0.0` correspondant au `versionCode` 1. Si le serveur de build impose un autre Node.js, la ligne `prebuild` installe Node 22 pour cette compilation.
 
