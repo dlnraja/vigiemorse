@@ -1,0 +1,446 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+export const sensorGate = { pausedUntil: 0 };
+import { DEMO_RHYTHM, type RhythmTemplate } from "./shared/morse";
+import { CITIES, DEFAULT_CONTACTS, DEFAULT_PROFILE, type DemoCity } from "./shared/demoData";
+import type { TrustedContact } from "./shared/escalation";
+import { journeyOutcome, type Journey } from "./shared/journey";
+import type { PublicAlert } from "./shared/alertModel";
+import { bootstrapDevice, connectBackend, flushQueue, type Backend } from "./lib/backend";
+import { appOrigin } from "./lib/format";
+import { startAmbientCapture } from "./lib/capture";
+import { bytesToBase64, toneWav } from "./lib/wav";
+
+export interface Settings {
+  displayName: string;
+  phone: string;
+  note: string;
+  normalPin: string;
+  duressPin: string;
+  tolerance: number;
+  sensitivity: number;
+  idleCutoffMs: number;
+  escalationDelayMs: number;
+  persist48h: boolean;
+  rhythm: RhythmTemplate | null;
+  camouflage: "calculator" | "weather";
+  callerName: string;
+  armed: boolean;
+  city: DemoCity;
+}
+
+const SETTINGS_KEY = "vigiemorse.settings";
+const DEVICE_KEY = "vigiemorse.device";
+const JOURNEY_KEY = "vigiemorse.journey";
+
+export function deviceId(): string {
+  const existing = localStorage.getItem(DEVICE_KEY);
+  if (existing) return existing;
+  const created = crypto.randomUUID();
+  localStorage.setItem(DEVICE_KEY, created);
+  return created;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  displayName: DEFAULT_PROFILE.displayName,
+  phone: DEFAULT_PROFILE.phone,
+  note: DEFAULT_PROFILE.note,
+  normalPin: "1234",
+  duressPin: "0000",
+  tolerance: 0.28,
+  sensitivity: 0.35,
+  idleCutoffMs: 1600,
+  escalationDelayMs: DEFAULT_PROFILE.escalationDelayMs,
+  persist48h: DEFAULT_PROFILE.persist48h,
+  rhythm: DEMO_RHYTHM,
+  camouflage: "calculator",
+  callerName: "Maman",
+  armed: false,
+  city: "paris",
+};
+
+function loadSettings(): Settings {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "") as Partial<Settings>;
+    return { ...DEFAULT_SETTINGS, ...parsed, rhythm: parsed.rhythm ?? DEMO_RHYTHM };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+interface VigieValue {
+  ready: boolean;
+  mode: "server" | "local";
+  settings: Settings;
+  updateSettings: (patch: Partial<Settings>) => void;
+  here: { lat: number; lng: number; accuracy: number };
+  usingDemoPosition: boolean;
+  alert: PublicAlert | null;
+  discreet: boolean;
+  notice: string;
+  level: number;
+  setLevel: (value: number) => void;
+  registerTap: (fn: (at: number) => void) => () => void;
+  pushTap: (at?: number) => void;
+  playRhythm: () => void;
+  onRhythmMatched: () => void;
+  cancelUntil: number | null;
+  submitCancelPin: (pin: string) => void;
+  confirmSend: () => void;
+  sendAlert: (input: { trigger: PublicAlert["trigger"]; role: PublicAlert["role"]; duress?: boolean }) => Promise<void>;
+  closeWithPin: (pin: string) => Promise<"closed" | "decoy" | "rejected">;
+  escalate: () => Promise<void>;
+  sendTestClip: () => Promise<void>;
+  refresh: () => Promise<void>;
+  journey: Journey | null;
+  startJourney: (durationMs: number) => void;
+  confirmJourney: (pin: string) => "ok" | "duress" | "rejected";
+  backend: Backend | null;
+}
+
+const VigieContext = createContext<VigieValue | null>(null);
+
+export function useVigie(): VigieValue {
+  const value = useContext(VigieContext);
+  if (!value) throw new Error("Vigie hors contexte");
+  return value;
+}
+
+export function VigieProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [backend, setBackend] = useState<Backend | null>(null);
+  const [alert, setAlert] = useState<PublicAlert | null>(null);
+  const [position, setPosition] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [level, setLevel] = useState(0);
+  const [cancelUntil, setCancelUntil] = useState<number | null>(null);
+  const [journey, setJourney] = useState<Journey | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(JOURNEY_KEY) || "null") as Journey | null;
+    } catch {
+      return null;
+    }
+  });
+  const tapRef = useRef<(at: number) => void>(() => {});
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const here = position ?? { ...CITIES[settings.city], accuracy: 40 };
+
+  useEffect(() => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }, [settings]);
+
+  useEffect(() => {
+    localStorage.setItem(JOURNEY_KEY, JSON.stringify(journey));
+  }, [journey]);
+
+  useEffect(() => {
+    let stop = false;
+    void (async () => {
+      const next = await connectBackend();
+      if (stop) return;
+      setBackend(next);
+      const id = deviceId();
+      const boot = await bootstrapDevice(id);
+      if (stop) return;
+      if (boot?.device) {
+        setSettings((current) => ({
+          ...current,
+          displayName: boot.device.displayName,
+          phone: boot.device.phone,
+          note: boot.device.note,
+          escalationDelayMs: boot.device.escalationDelayMs,
+          persist48h: boot.device.persist48h,
+        }));
+        if (boot.device.contacts?.length) localStorage.setItem("vigiemorse.contacts", JSON.stringify(boot.device.contacts));
+      }
+      if (boot?.active) setAlert(boot.active);
+      else if (next.mode === "local") {
+        const cached = localStorage.getItem("vigiemorse.active");
+        if (cached) {
+          const found = await next.getAlert(cached);
+          if (found?.liveTracking) setAlert(found);
+        }
+      }
+      await flushQueue();
+    })();
+    return () => {
+      stop = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    const watch = navigator.geolocation.watchPosition(
+      (pos) => setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
+      () => setPosition(null),
+      { enableHighAccuracy: true, maximumAge: 4000 },
+    );
+    return () => navigator.geolocation.clearWatch(watch);
+  }, []);
+
+  useEffect(() => {
+    if (!backend) return;
+    const timer = window.setInterval(() => {
+      if (backend.mode === "local") {
+        const changed = backend.pump(Date.now());
+        setAlert((current) => changed.find((item) => item.code === current?.code) ?? current);
+      }
+      const currentJourney = JSON.parse(localStorage.getItem(JOURNEY_KEY) || "null") as Journey | null;
+      if (!currentJourney) return;
+      const outcome = journeyOutcome(currentJourney, Date.now());
+      if (outcome === "due" || outcome === "duress-due") {
+        localStorage.setItem(JOURNEY_KEY, "null");
+        setJourney(null);
+        void sendAlert({ trigger: "timer", role: "victim", duress: outcome === "duress-due" });
+      }
+    }, 1000);
+    const onOnline = () => void flushQueue();
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [backend]);
+
+  useEffect(() => {
+    if (!backend || !alert?.liveTracking) return;
+    const timer = window.setInterval(() => {
+      void backend
+        .pushLocation(alert.code, { ...here, timestamp: new Date().toISOString() })
+        .then((next) => {
+          if (next) setAlert(next);
+        })
+        .catch(() => setNotice("Position en attente de réseau."));
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [backend, alert?.code, alert?.liveTracking, here.lat, here.lng]);
+
+  useEffect(() => {
+    if (!backend || !alert?.liveTracking) return;
+    let stop = () => {};
+    let cancelled = false;
+    void startAmbientCapture((bytes) => {
+      void backend.pushAudio(alert.code, bytes, new Date().toISOString(), false).catch(() => undefined);
+    })
+      .then((cleanup) => {
+        if (cancelled) cleanup();
+        else stop = cleanup;
+      })
+      .catch(() => setNotice("Micro non autorisé : le suivi GPS et les extraits de test restent disponibles."));
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [backend, alert?.code, alert?.liveTracking]);
+
+  useEffect(() => {
+    if (!cancelUntil) return;
+    const timer = window.setInterval(() => {
+      if (Date.now() >= cancelUntil) {
+        setCancelUntil(null);
+        void sendAlert({ trigger: "morse", role: "victim" });
+      }
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [cancelUntil]);
+
+  function updateSettings(patch: Partial<Settings>) {
+    const next = { ...settingsRef.current, ...patch };
+    setSettings(next);
+    if (!backend || backend.mode === "local") return;
+    const contacts = loadContacts(next);
+    void backend.saveProfile(deviceId(), {
+      displayName: next.displayName,
+      phone: next.phone,
+      note: next.note,
+      normalPin: patch.normalPin,
+      duressPin: patch.duressPin,
+      escalationDelayMs: next.escalationDelayMs,
+      persist48h: next.persist48h,
+      contacts,
+    });
+  }
+
+  function loadContacts(current = settingsRef.current): TrustedContact[] {
+    try {
+      const stored = JSON.parse(localStorage.getItem("vigiemorse.contacts") || "null") as TrustedContact[] | null;
+      if (stored?.length) return stored;
+    } catch {
+      /* défaut */
+    }
+    void current;
+    return DEFAULT_CONTACTS;
+  }
+
+  async function sendAlert(input: { trigger: PublicAlert["trigger"]; role: PublicAlert["role"]; duress?: boolean }) {
+    if (!backend) return;
+    const current = settingsRef.current;
+    const contacts = loadContacts(current);
+    await backend.saveProfile(deviceId(), {
+      displayName: current.displayName,
+      phone: current.phone,
+      note: current.note,
+      normalPin: current.normalPin,
+      duressPin: current.duressPin,
+      escalationDelayMs: current.escalationDelayMs,
+      persist48h: current.persist48h,
+      contacts,
+    });
+    let created = await backend.createAlert({
+      trigger: input.trigger,
+      role: input.role,
+      duress: input.duress,
+      origin: appOrigin(),
+      displayName: current.displayName,
+      phone: current.phone,
+      note: current.note,
+      contacts,
+      persist48h: current.persist48h,
+      delayMs: current.escalationDelayMs,
+      normalPin: current.normalPin,
+      duressPin: current.duressPin,
+      ...here,
+    });
+    if (input.trigger === "community") {
+      const escalated = await backend.escalate(created.code);
+      if (escalated) created = escalated;
+    }
+    setAlert(created);
+    localStorage.setItem("vigiemorse.active", created.code);
+    if (input.duress) setNotice("Écran anodin affiché. Le suivi continue pour vos proches.");
+    else setNotice(`Alerte ${created.code} lancée.`);
+    if (backend.mode === "local") setNotice((value) => `${value} Mode autonome : le lien fonctionne sur cet appareil, le SMS contient déjà la position.`);
+  }
+
+  async function closeWithPin(pin: string) {
+    if (!backend || !alert) return "rejected" as const;
+    const result = await backend.applyPin(alert.code, deviceId(), pin, {
+      normal: settingsRef.current.normalPin,
+      duress: settingsRef.current.duressPin,
+    });
+    if (result.alert) setAlert(result.alert);
+    if (result.screen === "closed") setNotice("Alerte clôturée. L'historique reste consultable si la rétention 48 h est active.");
+    if (result.screen === "decoy") setNotice("");
+    return result.screen;
+  }
+
+  function submitCancelPin(pin: string) {
+    const current = settingsRef.current;
+    if (pin === current.normalPin) {
+      setCancelUntil(null);
+      setNotice("Déclenchement annulé.");
+      return;
+    }
+    if (pin === current.duressPin && current.duressPin !== current.normalPin) {
+      setCancelUntil(null);
+      void sendAlert({ trigger: "morse", role: "victim", duress: true });
+      return;
+    }
+    setNotice("PIN incorrect.");
+  }
+
+  function confirmJourney(pin: string) {
+    if (!journey) return "rejected" as const;
+    if (pin === settingsRef.current.normalPin) {
+      setJourney({ ...journey, confirmed: true, duress: false });
+      return "ok" as const;
+    }
+    if (pin === settingsRef.current.duressPin && settingsRef.current.duressPin !== settingsRef.current.normalPin) {
+      setJourney({ ...journey, confirmed: true, duress: true });
+      return "duress" as const;
+    }
+    return "rejected" as const;
+  }
+
+  const value = useMemo<VigieValue>(
+    () => ({
+      ready: Boolean(backend),
+      mode: backend?.mode ?? "local",
+      settings,
+      updateSettings,
+      here,
+      usingDemoPosition: position == null,
+      alert,
+      discreet: Boolean(alert?.duress && alert.liveTracking),
+      notice,
+      level,
+      setLevel,
+      registerTap: (fn) => {
+        tapRef.current = fn;
+        return () => {
+          if (tapRef.current === fn) tapRef.current = () => {};
+        };
+      },
+      pushTap: (at) => tapRef.current(at ?? performance.now()),
+      playRhythm: () => {
+        const rhythm = settingsRef.current.rhythm;
+        if (!rhythm) return;
+        const start = performance.now() + 80;
+        const stamps = replaySafe(rhythm, start);
+        sensorGate.pausedUntil = stamps[stamps.length - 1] + 400;
+        stamps.forEach((stamp) => window.setTimeout(() => tapRef.current(stamp), Math.max(0, stamp - performance.now())));
+      },
+      onRhythmMatched: () => {
+        navigator.vibrate?.([20, 40, 20]);
+        setCancelUntil(Date.now() + 8000);
+      },
+      cancelUntil,
+      submitCancelPin,
+      confirmSend: () => {
+        setCancelUntil(null);
+        void sendAlert({ trigger: "morse", role: "victim" });
+      },
+      sendAlert,
+      closeWithPin,
+      escalate: async () => {
+        if (!backend || !alert) return;
+        const next = await backend.escalate(alert.code);
+        if (next) setAlert(next);
+      },
+      sendTestClip: async () => {
+        if (!backend || !alert) return;
+        const bytes = toneWav();
+        await backend.pushAudio(alert.code, bytes, new Date().toISOString(), true);
+        const next = await backend.getAlert(alert.code);
+        if (next) setAlert(next);
+        void bytesToBase64(bytes);
+      },
+      refresh: async () => {
+        if (!backend || !alert) return;
+        const next = await backend.getAlert(alert.code);
+        if (next) setAlert(next);
+      },
+      journey,
+      startJourney: (durationMs) => setJourney({ startedAt: Date.now(), durationMs, confirmed: false, duress: false }),
+      confirmJourney,
+      backend,
+    }),
+    [backend, settings, here, position, alert, notice, level, cancelUntil, journey],
+  );
+
+  return <VigieContext.Provider value={value}>{children}</VigieContext.Provider>;
+}
+
+function replaySafe(rhythm: RhythmTemplate, start: number) {
+  const stamps = [start];
+  let cursor = start;
+  for (const ratio of rhythm.ratios) {
+    cursor += ratio * 2400;
+    stamps.push(cursor);
+  }
+  return stamps;
+}
+
+export function saveContacts(contacts: TrustedContact[]) {
+  localStorage.setItem("vigiemorse.contacts", JSON.stringify(contacts));
+}
+
+export function readContacts(): TrustedContact[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem("vigiemorse.contacts") || "null") as TrustedContact[] | null;
+    return stored?.length ? stored : DEFAULT_CONTACTS.map((item) => ({ ...item }));
+  } catch {
+    return DEFAULT_CONTACTS.map((item) => ({ ...item }));
+  }
+}

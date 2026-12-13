@@ -1,0 +1,38 @@
+Categories:
+  - Security
+  - Navigation
+License: MIT
+AuthorName: dlnraja
+WebSite: https://dlnraja.github.io/vigiemorse/
+SourceCode: https://github.com/dlnraja/vigiemorse
+IssueTracker: https://github.com/dlnraja/vigiemorse/issues
+Changelog: https://github.com/dlnraja/vigiemorse/releases
+
+Name: VigieMorse
+AutoName: VigieMorse
+Summary: Alerte discrète par rythme, entraide et preuves horodatées
+
+RepoType: git
+Repo: https://github.com/dlnraja/vigiemorse.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y curl ca-certificates tar xz-utils
+    gradle:
+      - yes
+    prebuild:
+      - cd ../.. && curl -fsSL https://nodejs.org/dist/v22.21.0/node-v22.21.0-linux-x64.tar.xz | tar -xJ && export PATH="$PWD/node-v22.21.0-linux-x64/bin:$PATH" && npm ci && npm run build && npx cap sync android
+    scandelete:
+      - node_modules
+      - node-v22.21.0-linux-x64
+    ndk: r27
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1
