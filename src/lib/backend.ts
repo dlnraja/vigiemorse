@@ -74,7 +74,7 @@ export interface Backend {
   createAlert(draft: AlertDraft): Promise<PublicAlert>;
   getAlert(code: string): Promise<PublicAlert | null>;
   pushLocation(code: string, fix: { lat: number; lng: number; accuracy: number; timestamp: string }): Promise<PublicAlert | null>;
-  pushAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean): Promise<void>;
+  pushAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean, scream?: boolean): Promise<void>;
   applyPin(code: string, deviceId: string, pin: string, secrets: { normal: string; duress: string }): Promise<{ screen: PinScreen; alert: PublicAlert | null }>;
   ack(code: string, name: string, stopEscalation: boolean): Promise<PublicAlert | null>;
   chat(code: string, author: string, role: AlertRecord["chats"][number]["role"], text: string): Promise<PublicAlert | null>;
@@ -225,11 +225,11 @@ class LocalBackend implements Backend {
     return toPublic(db.alerts[code]);
   }
 
-  async pushAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean) {
+  async pushAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean, scream = false) {
     const db = loadDb();
     const current = db.alerts[code];
     if (!current) return;
-    const result = addAudio(current, bytes, timestamp, demo, Date.now());
+    const result = addAudio(current, bytes, timestamp, demo, Date.now(), scream);
     if (!result.accepted) return;
     db.alerts[code] = result.alert;
     const ref = result.alert.audio.at(-1);
@@ -431,13 +431,13 @@ class RemoteBackend implements Backend {
     }
   }
 
-  async pushAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean) {
-    const body = { timestamp, demo, base64: await blobBase64(bytes) };
+  async pushAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean, scream = false) {
+    const body = { timestamp, demo, scream, base64: await blobBase64(bytes) };
     try {
       await http(`/api/alerts/${code}/audio`, body);
     } catch (error) {
       if (!(error instanceof OfflineError)) throw error;
-      await this.local.pushAudio(code, bytes, timestamp, demo);
+      await this.local.pushAudio(code, bytes, timestamp, demo, scream);
     }
   }
 

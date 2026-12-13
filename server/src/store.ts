@@ -224,11 +224,11 @@ export class Store {
     return { alert: toPublic(this.db.alerts[code]), accepted: result.accepted };
   }
 
-  addAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean, now = Date.now()): PublicAlert {
+  addAudio(code: string, bytes: Uint8Array, timestamp: string, demo: boolean, now = Date.now(), scream = false): PublicAlert {
     const current = this.db.alerts[code];
     if (!current) throw new Error("Alerte introuvable.");
     if (current.audio.length >= 200) throw new Error("Coffre audio plein pour cette session.");
-    const result = addAudio(current, bytes, timestamp, demo, now);
+    const result = addAudio(current, bytes, timestamp, demo, now, scream);
     if (!result.accepted) throw new Error("Le suivi en direct est terminé.");
     this.db.alerts[code] = result.alert;
     const dir = path.join(this.audioDir, code);

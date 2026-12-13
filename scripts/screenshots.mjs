@@ -87,5 +87,26 @@ await page.goto(`${base}/camouflage`);
 await page.getByText("Calcul").waitFor();
 await shot("10-camouflage");
 
+await page.goto(`${base}/profils`);
+await page.getByRole("heading", { name: "Profils d'usage" }).waitFor();
+await shot("11-profils");
+
+await page.goto(`${base}/etalonner`);
+await page.getByRole("heading", { name: "Étalonnage" }).waitFor();
+await shot("12-etalonnage");
+
+await page.goto(`${base}/accompagnement`);
+await page.getByRole("heading", { name: "Accompagnement" }).waitFor();
+await page.waitForTimeout(600);
+await shot("13-accompagnement");
+
+await page.goto(`${base}/relais`);
+await page.getByRole("heading", { name: "Relais hors réseau" }).waitFor();
+await shot("14-relais");
+
+await page.goto(`${base}/incident`);
+await page.getByRole("heading", { name: /Incident|Carte d'incident/ }).waitFor();
+await shot("15-incident");
+
 await browser.close();
 console.log("ok", code);

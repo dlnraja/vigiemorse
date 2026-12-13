@@ -17,6 +17,28 @@ export function CommunityPage({ placesFirst = false }: { placesFirst?: boolean }
     void backend.community(here.lat, here.lng).then(setView);
   }, [backend, here.lat, here.lng, alert?.community]);
 
+  const nearbyAlarm = (view?.alerts ?? []).find((item) => item.community && item.code !== alert?.code);
+  useEffect(() => {
+    if (!nearbyAlarm) return;
+    const key = `vigie-alarm-${nearbyAlarm.code}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    const context = new AudioContext();
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.frequency.value = 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain).connect(context.destination);
+    osc.start();
+    window.setTimeout(() => {
+      osc.stop();
+      void context.close();
+    }, 1200);
+    if (Notification.permission === "granted") {
+      new Notification("Alerte à proximité", { body: `${nearbyAlarm.displayName} a besoin d'aide. N'intervenez pas seul·e.` });
+    }
+  }, [nearbyAlarm]);
+
   const points: MapPoint[] = [
     { id: "me", ...here, color: "#e4b15a", label: "Vous" },
     ...(alert?.positions.at(-1) ? [{ id: "alert", ...alert.positions.at(-1)!, color: "#ff5a45", label: alert?.code ?? "Alerte" }] : []),
@@ -37,6 +59,14 @@ export function CommunityPage({ placesFirst = false }: { placesFirst?: boolean }
         <span className="pill pill-ok"><i className="swatch" style={{ background: "#3dce8e" }} /> Aidant</span>
         <span className="pill pill-rose"><i className="swatch" style={{ background: "#f0a3bb" }} /> Lieu sûr</span>
       </div>
+      {nearbyAlarm && (
+        <section className="card">
+          <strong>Alerte à proximité · {nearbyAlarm.code}</strong>
+          <p className="lede">Alarme locale. Appelez {nearbyAlarm.displayName} par son prénom et ne partez pas seul·e.</p>
+          <a className="btn-danger" href={`tel:${nearbyAlarm.phone || "17"}`}>Appeler</a>
+          <Link className="btn-ghost" to={`/watch/${nearbyAlarm.code}`}>Ouvrir le chat</Link>
+        </section>
+      )}
       <MapView center={here} points={points} trace={alert?.positions ?? []} />
       <div className="row" style={{ margin: "0.8rem 0" }}>
         <button type="button" className={tab === "refuges" ? "btn-brass btn-tiny" : "btn-ghost btn-tiny"} onClick={() => setTab("refuges")}>Refuges</button>

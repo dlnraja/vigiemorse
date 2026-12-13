@@ -108,7 +108,7 @@ app.post("/api/alerts", (req, res) => {
     const position = coords(body);
     const trigger = body.trigger;
     const role = body.role;
-    if (trigger !== "morse" && trigger !== "timer" && trigger !== "community" && trigger !== "manual") {
+    if (trigger !== "morse" && trigger !== "timer" && trigger !== "community" && trigger !== "manual" && trigger !== "accompagnement") {
       return res.status(400).json({ error: "Déclencheur inconnu." });
     }
     if (role !== "victim" && role !== "witness") return res.status(400).json({ error: "Rôle inconnu." });
@@ -155,7 +155,7 @@ app.post("/api/alerts/:code/audio", (req, res) => {
     const bytes = new Uint8Array(Buffer.from(base64, "base64"));
     if (bytes.byteLength < 44) return res.status(400).json({ error: "Extrait audio vide." });
     const timestamp = typeof req.body?.timestamp === "string" ? req.body.timestamp : new Date().toISOString();
-    const alert = store.addAudio(String(req.params.code), bytes, timestamp, Boolean(req.body?.demo));
+    const alert = store.addAudio(String(req.params.code), bytes, timestamp, Boolean(req.body?.demo), Date.now(), Boolean(req.body?.scream));
     broadcast(alert);
     broadcastAudio(alert.code, timestamp, base64);
     res.json({ alert });

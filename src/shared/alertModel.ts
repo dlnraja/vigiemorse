@@ -1,8 +1,9 @@
 import type { TrustedContact, EscalationState } from "./escalation";
-import { acknowledgeEscalation, startEscalation, tickEscalation } from "./escalation";
+import { acknowledgeEscalation, startEscalation } from "./escalation";
 import { gpsContent, sealEntry, type EvidenceEntry } from "./evidence";
 import { nearest, isDispatchableHelper } from "./geo";
 import { applyPin, isLocatable, openAlert, type AlertLife, type PinScreen, type PinSecrets } from "./session";
+import { startOutreach, tickOutreach, type OutreachState } from "./outreach";
 import { trustedSmsBody } from "./sms";
 import { HELPER_REMINDER, type Helper } from "./demoData";
 
@@ -19,7 +20,7 @@ export interface SmsEntry {
   toName: string;
   toPhone: string;
   body: string;
-  channel: "sms" | "community";
+  channel: "sms" | "notification" | "appel" | "community";
 }
 
 export interface ChatMessage {
@@ -57,7 +58,7 @@ export interface AlertRecord {
   code: string;
   deviceId: string;
   createdAt: number;
-  trigger: "morse" | "timer" | "community" | "manual";
+  trigger: "morse" | "timer" | "community" | "manual" | "accompagnement";
   role: "victim" | "witness";
   displayName: string;
   phone: string;
@@ -83,6 +84,8 @@ export interface AlertRecord {
   contacts: TrustedContact[];
   origin: string;
   delayMs: number;
+  outreach: OutreachState;
+  quietShare: boolean;
 }
 
 export type PublicAlert = Omit<AlertRecord, "deviceId">;
@@ -194,34 +197,54 @@ export function createAlert(input: {
     targeted: [],
     radiusKm: 0,
     audio: [],
-    escalation: startEscalation(input.now),
     contacts: input.contacts,
     origin: input.origin,
     delayMs: input.delayMs,
+    outreach: startOutreach(input.now),
+    quietShare: input.trigger === "accompagnement",
+    escalation:
+      input.trigger === "accompagnement"
+        ? { ...startEscalation(input.now), stopped: true }
+        : startEscalation(input.now),
   };
   return stepAlert(draft, input.now, []);
 }
 
+function outreachBody(alert: AlertRecord, channel: "sms" | "notification" | "appel", name: string, phone: string): string {
+  const pos = alert.positions.at(-1);
+  if (channel === "sms") {
+    return trustedSmsBody({ name: alert.displayName, url: watchLink(alert), lat: pos?.lat, lng: pos?.lng });
+  }
+  if (channel === "notification") {
+    return `Notification pour ${name} : alerte ${alert.code} de ${alert.displayName}. Ouvrez ${watchLink(alert)}`;
+  }
+  return `Appel préparé vers ${name} (${phone}) pour l'alerte ${alert.code}. Le téléphone doit confirmer l'appel.`;
+}
+
 export function stepAlert(alert: AlertRecord, now: number, helpers: Helper[]): AlertRecord {
-  const tick = tickEscalation(alert.escalation, alert.contacts, now, alert.delayMs);
-  let next: AlertRecord = { ...alert, escalation: tick.state, smsLog: [...alert.smsLog] };
-  const pos = next.positions.at(-1);
-  for (const contact of tick.newlyNotified) {
+  if (alert.quietShare || alert.escalation.stopped) return alert;
+  const tick = tickOutreach(alert.outreach ?? startOutreach(alert.createdAt), alert.contacts, now, alert.delayMs);
+  let next: AlertRecord = { ...alert, outreach: tick.state, smsLog: [...alert.smsLog] };
+  for (const step of tick.steps) {
     next.smsLog.push({
       id: crypto.randomUUID(),
       at: now,
-      toName: contact.name,
-      toPhone: contact.phone,
-      channel: "sms",
-      body: trustedSmsBody({
-        name: alert.displayName,
-        url: watchLink(alert),
-        lat: pos?.lat,
-        lng: pos?.lng,
-      }),
+      toName: step.contact.name,
+      toPhone: step.contact.phone,
+      channel: step.channel,
+      body: outreachBody(next, step.channel, step.contact.name, step.contact.phone),
     });
+    if (step.channel === "sms" && !next.escalation.notifiedIds.includes(step.contact.id)) {
+      next = {
+        ...next,
+        escalation: { ...next.escalation, notifiedIds: [...next.escalation.notifiedIds, step.contact.id] },
+      };
+    }
   }
-  if (tick.communityStarted) next = engageCommunity(next, helpers, now);
+  if (tick.communityStarted) {
+    next = { ...next, escalation: { ...next.escalation, communityNotified: true } };
+    next = engageCommunity(next, helpers, now);
+  }
   return next;
 }
 
@@ -242,6 +265,7 @@ export function engageCommunity(alert: AlertRecord, helpers: Helper[], now: numb
       lng: entry.item.lng,
     })),
     escalation: { ...alert.escalation, communityNotified: true },
+    outreach: { ...(alert.outreach ?? startOutreach(alert.createdAt)), communityNotified: true },
     chats: [
       ...alert.chats,
       { id: crypto.randomUUID(), at: now, author: "VigieMorse", role: "system", text: HELPER_REMINDER },
@@ -280,13 +304,14 @@ export function addAudio(
   timestamp: string,
   demo: boolean,
   now: number,
+  scream = false,
 ): { alert: AlertRecord; accepted: boolean } {
   if (!isLocatable(lifeOf(alert), now)) return { alert, accepted: false };
   const entry = sealEntry(alert.evidence.at(-1) ?? null, {
     type: "audio",
     timestamp,
     content: bytes,
-    meta: demo ? "audio-test" : "audio",
+    meta: scream ? "cri" : demo ? "audio-test" : "audio",
   });
   return {
     accepted: true,

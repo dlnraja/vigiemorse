@@ -1,7 +1,7 @@
 {
   "name": "vigiemorse",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Alerte discrète par rythme Morse, entraide de proximité et coffre de preuves.",
   "scripts": {

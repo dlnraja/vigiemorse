@@ -1,0 +1,1 @@
+Escalade SMS, notification et appel. Profils d'usage, étalonnage, accompagnement sans alerte, relais Bluetooth ou simulé, chiffrement AES-GCM de l'audio, carte d'incident pour le 114 et alarme pour les aidants.

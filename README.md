@@ -48,6 +48,26 @@ La démo statique est sur [GitHub Pages](https://dlnraja.github.io/vigiemorse/).
     <td align="center">Trajet</td>
     <td align="center">Camouflage</td>
   </tr>
+  <tr>
+    <td><img src="docs/screenshots/11-profils.png" alt="Profils d'usage" width="200"></td>
+    <td><img src="docs/screenshots/13-accompagnement.png" alt="Accompagnement de trajet" width="200"></td>
+    <td><img src="docs/screenshots/14-relais.png" alt="Relais hors réseau" width="200"></td>
+  </tr>
+  <tr>
+    <td align="center">Profils</td>
+    <td align="center">Accompagnement</td>
+    <td align="center">Relais</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/15-incident.png" alt="Carte d'incident" width="200"></td>
+    <td><img src="docs/screenshots/12-etalonnage.png" alt="Étalonnage du micro" width="200"></td>
+    <td></td>
+  </tr>
+  <tr>
+    <td align="center">Incident</td>
+    <td align="center">Étalonnage</td>
+    <td></td>
+  </tr>
 </table>
 
 ## Comment ça marche
@@ -78,7 +98,12 @@ Le micro et l'accéléromètre ne servent qu'à repérer des pics. Aucun audio n
 | Se mettre à l'abri | Lieux sûrs triés du plus proche au plus loin, itinéraire, proposition de refuge |
 | Garder une trace | Chaîne SHA-256, export ZIP du manifeste et des extraits |
 | Résister à la contrainte | PIN de contrainte, camouflage, rétention 48 h, minuteur de trajet |
-| Rester hors réseau | File d'attente, alarme locale, mode autonome si aucun serveur n'est joignable |
+| Rester hors réseau | File d'attente, alarme locale, mode autonome, relais Bluetooth LE sur Android, simulation dans le navigateur |
+| Escalader plus loin | SMS, puis notification, puis appel préparé, puis la communauté |
+| S'adapter | Profils nuit, isolé, adolescent, témoin ; étalonnage bureau, poche, sac |
+| Être accompagné | Partage de trajet avec un aidant proche, sans sirène ni escalade |
+| Briefing secours | Carte d'incident copiable et SMS 114 |
+| Protéger l'audio | AES-GCM, clé dans le fragment du lien |
 
 Les aidants, commerces et refuges livrés avec l'application sont des **données de démonstration**, pas un annuaire réel.
 
@@ -126,6 +151,8 @@ Le dépôt est une seule application TypeScript.
 - `android` — coque Capacitor `fr.vigiemorse.app`, sans Firebase ni Google Play.
 
 Si `/api/health` ne répond pas, l'interface bascule en mode autonome (IndexedDB, `localStorage`, `BroadcastChannel`) et reprend l'envoi quand le réseau revient.
+
+Limites assumées, sans service Google : l'appel téléphonique est préparé (`tel:`) et journalisé, il n'est pas passé en silence ; la notification d'un aidant sonne quand l'application est ouverte ; le relais Bluetooth LE et le Wi-Fi Direct sont natifs dans l'APK, et simulés dans le navigateur ; les objets connectés passent par une annonce BLE générique ou par trois appuis sur les boutons de volume, pas par le SDK d'une marque ; l'audio est chiffré en AES-GCM, les coordonnées restent lisibles par le serveur pour le périmètre et le SMS 114.
 
 ## Distribution
 

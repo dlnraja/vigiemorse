@@ -7,7 +7,12 @@ import { ArmPage } from "./pages/ArmPage";
 import { CamouflagePage } from "./pages/CamouflagePage";
 import { CommunityPage } from "./pages/CommunityPage";
 import { EvidencePage } from "./pages/EvidencePage";
+import { AccompanimentPage } from "./pages/AccompanimentPage";
+import { CalibrationPage } from "./pages/CalibrationPage";
 import { HomePage } from "./pages/HomePage";
+import { IncidentPage } from "./pages/IncidentPage";
+import { MeshPage } from "./pages/MeshPage";
+import { ProfilsPage } from "./pages/ProfilsPage";
 import { JourneyPage } from "./pages/JourneyPage";
 import { RhythmPage } from "./pages/RhythmPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -64,6 +69,11 @@ function AppRoutes() {
         <Route path="/verifier" element={<Frame><VerifyPage /></Frame>} />
         <Route path="/reglages" element={<Frame><SettingsPage /></Frame>} />
         <Route path="/plus" element={<Frame><MorePage /></Frame>} />
+        <Route path="/profils" element={<Frame><ProfilsPage /></Frame>} />
+        <Route path="/etalonner" element={<Frame><CalibrationPage /></Frame>} />
+        <Route path="/accompagnement" element={<Frame><AccompanimentPage /></Frame>} />
+        <Route path="/relais" element={<Frame><MeshPage /></Frame>} />
+        <Route path="/incident" element={<Frame><IncidentPage /></Frame>} />
       </Routes>
     </BrowserRouter>
   );
