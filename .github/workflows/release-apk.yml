@@ -4,15 +4,63 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Palier de version
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - explicit
+      version:
+        description: Version explicite x.y.z, si le palier est explicit
+        required: false
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  apk:
+  bump:
+    if: github.event_name == 'workflow_dispatch' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: tag
+        run: node scripts/release/bump.mjs "${{ inputs.bump }}" "${{ inputs.version }}"
+      - name: Commit, étiquette et poussée
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "VigieMorse release"
+          git config user.email "release@vigiemorse.local"
+          git add package.json package-lock.json android/app/build.gradle fdroid/fr.vigiemorse.app.yml fastlane/metadata/android/fr-FR/changelogs fastlane/metadata/android/en-US/changelogs
+          git commit -m "Publie ${{ steps.tag.outputs.tag }}"
+          git tag "${{ steps.tag.outputs.tag }}"
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${{ steps.tag.outputs.tag }}"
+
+  build:
+    needs: bump
+    if: always() && (needs.bump.result == 'success' || needs.bump.result == 'skipped') && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.bump.result == 'success' && needs.bump.outputs.tag || github.ref }}
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,6 +77,10 @@ jobs:
       - name: Compiler l'APK
         working-directory: android
         env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -36,32 +88,69 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASSWORD}" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/vigiemorse.jks"
-            cat >> app/build.gradle << EOF
-
-          android.signingConfigs.release {
-              storeFile file("${RUNNER_TEMP}/vigiemorse.jks")
-              storePassword System.getenv("KEYSTORE_PASSWORD")
-              keyAlias System.getenv("KEY_ALIAS")
-              keyPassword System.getenv("KEY_PASSWORD")
-          }
-          android.buildTypes.release.signingConfig android.signingConfigs.release
-          EOF
-            ./gradlew assembleRelease --stacktrace
-            mkdir -p "$GITHUB_WORKSPACE/dist-apk"
+          STORE_B64="${ANDROID_KEYSTORE_BASE64:-${KEYSTORE_BASE64:-}}"
+          STORE_PW="${ANDROID_KEYSTORE_PASSWORD:-${KEYSTORE_PASSWORD:-}}"
+          ALIAS="${ANDROID_KEY_ALIAS:-${KEY_ALIAS:-}}"
+          KEY_PW="${ANDROID_KEY_PASSWORD:-${KEY_PASSWORD:-}}"
+          mkdir -p "$GITHUB_WORKSPACE/dist-apk"
+          if [ -n "$STORE_B64" ] && [ -n "$STORE_PW" ] && [ -n "$ALIAS" ] && [ -n "$KEY_PW" ]; then
+            echo "$STORE_B64" | base64 -d > "$RUNNER_TEMP/vigiemorse.jks"
+            export VIGIE_KEYSTORE_FILE="$RUNNER_TEMP/vigiemorse.jks"
+            export VIGIE_KEYSTORE_PASSWORD="$STORE_PW"
+            export VIGIE_KEY_ALIAS="$ALIAS"
+            export VIGIE_KEY_PASSWORD="$KEY_PW"
+            ./gradlew assembleRelease bundleRelease --stacktrace
             cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/dist-apk/VigieMorse.apk"
+            cp app/build/outputs/bundle/release/*.aab "$GITHUB_WORKSPACE/dist-apk/VigieMorse.aab"
           else
+            echo "::warning::Aucun keystore (ANDROID_* ou KEYSTORE_*). APK debug, pas d'AAB."
             ./gradlew assembleDebug --stacktrace
-            mkdir -p "$GITHUB_WORKSPACE/dist-apk"
             cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist-apk/VigieMorse.apk"
           fi
           cd "$GITHUB_WORKSPACE/dist-apk"
           sha256sum VigieMorse.apk > SHA256SUMS.txt
+          if [ -f VigieMorse.aab ]; then sha256sum VigieMorse.aab >> SHA256SUMS.txt; fi
+      - name: Huawei AppGallery
+        env:
+          HUAWEI_CLIENT_ID: ${{ secrets.HUAWEI_CLIENT_ID }}
+          HUAWEI_CLIENT_SECRET: ${{ secrets.HUAWEI_CLIENT_SECRET }}
+          HUAWEI_APP_ID: ${{ secrets.HUAWEI_APP_ID }}
+        run: node scripts/release/huawei.mjs dist-apk/VigieMorse.apk "Publication VigieMorse"
       - name: Publier la release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.bump.result == 'success' && needs.bump.outputs.tag || github.ref_name }}
           files: |
             dist-apk/VigieMorse.apk
             dist-apk/SHA256SUMS.txt
+      - name: Ajouter l'AAB signé
+        if: hashFiles('dist-apk/VigieMorse.aab') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.bump.result == 'success' && needs.bump.outputs.tag || github.ref_name }}
+          files: dist-apk/VigieMorse.aab
+
+  amazon:
+    needs: build
+    if: vars.ENABLE_AMAZON == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ENABLE_AMAZON: "true"
+          AMAZON_CLIENT_ID: ${{ secrets.AMAZON_CLIENT_ID }}
+          AMAZON_CLIENT_SECRET: ${{ secrets.AMAZON_CLIENT_SECRET }}
+          AMAZON_APP_ID: ${{ secrets.AMAZON_APP_ID }}
+        run: node scripts/release/optional-store.mjs amazon
+
+  samsung:
+    needs: build
+    if: vars.ENABLE_SAMSUNG == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ENABLE_SAMSUNG: "true"
+          SAMSUNG_SERVICE_ACCOUNT: ${{ secrets.SAMSUNG_SERVICE_ACCOUNT }}
+          SAMSUNG_APP_ID: ${{ secrets.SAMSUNG_APP_ID }}
+        run: node scripts/release/optional-store.mjs samsung

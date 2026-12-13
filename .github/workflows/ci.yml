@@ -16,6 +16,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - run: node --test scripts/release/*.test.mjs
+      - run: node scripts/release/lint-fdroid.mjs fdroid/fr.vigiemorse.app.yml
       - run: npm run build
 
   android:
