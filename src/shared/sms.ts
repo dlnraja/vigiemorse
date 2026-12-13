@@ -2,12 +2,13 @@ export function watchUrl(origin: string, code: string): string {
   return `${origin.replace(/\/$/, "")}/watch/${code}`;
 }
 
-export function trustedSmsBody(input: { name: string; url: string; lat?: number; lng?: number }): string {
+export function trustedSmsBody(input: { name: string; url: string; lat?: number; lng?: number; tagUrl?: string }): string {
   const where =
     input.lat != null && input.lng != null
       ? `\nPosition : ${input.lat.toFixed(5)}, ${input.lng.toFixed(5)}`
       : "";
-  return `[VigieMorse] Alerte de ${input.name}. Suivi en direct : ${input.url}${where}\nOuvrez le lien. Ne répondez pas à ce SMS.`;
+  const tag = input.tagUrl ? `\nTag : ${input.tagUrl}` : "";
+  return `[VigieMorse] Alerte de ${input.name}. Suivi en direct : ${input.url}${where}${tag}\nOuvrez le lien. Ne répondez pas à ce SMS.`;
 }
 
 export function sms114Body(input: { name: string; url: string; lat?: number; lng?: number }): string {

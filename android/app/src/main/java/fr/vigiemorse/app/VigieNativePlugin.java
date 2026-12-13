@@ -16,8 +16,15 @@ import android.content.pm.PackageManager;
 import android.net.wifi.p2p.WifiP2pDevice;
 import android.net.wifi.p2p.WifiP2pDeviceList;
 import android.net.wifi.p2p.WifiP2pManager;
+import android.content.Intent;
+import android.net.Uri;
+import android.net.wifi.aware.AttachCallback;
+import android.net.wifi.aware.WifiAwareManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelUuid;
+import android.telephony.SmsManager;
 import android.util.Base64;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -40,9 +47,13 @@ public class VigieNativePlugin extends Plugin {
     }
 
     public static void emitVolume() {
+        emitTrigger("volume");
+    }
+
+    public static void emitTrigger(String source) {
         if (instance == null) return;
         JSObject payload = new JSObject();
-        payload.put("source", "volume");
+        payload.put("source", source);
         instance.notifyListeners("trigger", payload);
     }
 
@@ -143,6 +154,103 @@ public class VigieNativePlugin extends Plugin {
                 call.reject("Découverte Wi-Fi Direct refusée (" + reason + ")");
             }
         });
+    }
+
+    @PluginMethod
+    public void placeCall(PluginCall call) {
+        if (!Boolean.TRUE.equals(call.getBoolean("allow", false))) {
+            call.reject("Appel direct désactivé dans les réglages");
+            return;
+        }
+        if (getContext().checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            call.reject("Permission CALL_PHONE refusée");
+            return;
+        }
+        String number = call.getString("number", "");
+        Intent intent = new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + number));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
+        JSObject result = new JSObject();
+        result.put("status", "sent");
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void sendSms(PluginCall call) {
+        if (!Boolean.TRUE.equals(call.getBoolean("allow", false))) {
+            call.reject("SMS direct désactivé dans les réglages");
+            return;
+        }
+        if (getContext().checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            call.reject("Permission SEND_SMS refusée");
+            return;
+        }
+        String number = call.getString("number", "");
+        String body = call.getString("body", "");
+        SmsManager sms = Build.VERSION.SDK_INT >= 31
+            ? getContext().getSystemService(SmsManager.class)
+            : SmsManager.getDefault();
+        if (sms == null) {
+            call.reject("SMS indisponible");
+            return;
+        }
+        sms.sendTextMessage(number, null, body, null, null);
+        JSObject result = new JSObject();
+        result.put("status", "sent");
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void startListening(PluginCall call) {
+        Intent service = new Intent(getContext(), PerimeterService.class);
+        if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(service);
+        else getContext().startService(service);
+        JSObject result = new JSObject();
+        result.put("status", "sent");
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void probeRoot(PluginCall call) {
+        boolean rooted = false;
+        try {
+            Process process = new ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start();
+            boolean finished = process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+            if (!finished) process.destroyForcibly();
+            else {
+                java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(process.getInputStream()));
+                String line = reader.readLine();
+                rooted = line != null && line.contains("uid=0");
+            }
+        } catch (Exception ignored) {
+            rooted = false;
+        }
+        JSObject result = new JSObject();
+        result.put("rooted", rooted);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void startAware(PluginCall call) {
+        JSObject result = new JSObject();
+        if (Build.VERSION.SDK_INT < 26) {
+            result.put("mode", "unavailable");
+            call.resolve(result);
+            return;
+        }
+        try {
+            WifiAwareManager aware = getContext().getSystemService(WifiAwareManager.class);
+            if (aware == null || !aware.isAvailable()) {
+                result.put("mode", "unavailable");
+                call.resolve(result);
+                return;
+            }
+            aware.attach(new AttachCallback() {}, new Handler(Looper.getMainLooper()));
+            result.put("mode", "aware");
+        } catch (SecurityException error) {
+            result.put("mode", "unavailable");
+        }
+        call.resolve(result);
     }
 
     @PluginMethod

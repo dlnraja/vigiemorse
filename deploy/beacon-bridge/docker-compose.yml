@@ -1,0 +1,21 @@
+# Pont local pour les positions déjà déchiffrées.
+# Il ne contient pas de client Apple ni Google.
+# macless-haystack (Find My) et GoogleFindMyTools (Find Hub) restent des
+# programmes séparés, lancés par vous, avec un compte secondaire.
+# Ils peuvent POST leurs résultats sur http://beacon-bridge:8788/positions
+services:
+  beacon-bridge:
+    image: node:22-alpine
+    working_dir: /app
+    command: node server.mjs
+    environment:
+      BEACON_FILE: /data/positions.json
+      PORT: "8788"
+    volumes:
+      - ../../services/beacon-bridge/server.mjs:/app/server.mjs:ro
+      - beacon-data:/data
+    ports:
+      - "8788:8788"
+
+volumes:
+  beacon-data:

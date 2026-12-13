@@ -19,7 +19,7 @@ export function CommunityPage({ placesFirst = false }: { placesFirst?: boolean }
 
   const nearbyAlarm = (view?.alerts ?? []).find((item) => item.community && item.code !== alert?.code);
   useEffect(() => {
-    if (!nearbyAlarm) return;
+    if (!nearbyAlarm || !settings.helpAlarm) return;
     const key = `vigie-alarm-${nearbyAlarm.code}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
@@ -37,7 +37,7 @@ export function CommunityPage({ placesFirst = false }: { placesFirst?: boolean }
     if (Notification.permission === "granted") {
       new Notification("Alerte à proximité", { body: `${nearbyAlarm.displayName} a besoin d'aide. N'intervenez pas seul·e.` });
     }
-  }, [nearbyAlarm]);
+  }, [nearbyAlarm, settings.helpAlarm]);
 
   const points: MapPoint[] = [
     { id: "me", ...here, color: "#e4b15a", label: "Vous" },

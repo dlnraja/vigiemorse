@@ -47,6 +47,29 @@ export function SettingsPage() {
         </select>
       </label>
       <label className="row"><input type="checkbox" checked={settings.persist48h} onChange={(event) => updateSettings({ persist48h: event.target.checked })} /> Conserver l'historique 48 h après une vraie clôture</label>
+      <section className="card">
+        <h2>Canaux actifs</h2>
+        <p className="lede">Tout est ouvert au départ. Décochez ce que vous ne voulez pas.</p>
+        {([
+          ["armed", "Écoute du rythme"],
+          ["channelsEnabled", "Répartiteur multi-canaux"],
+          ["crowdEnabled", "Relais crowd BLE et Wi-Fi Aware"],
+          ["meshEnabled", "Maillage hors réseau"],
+          ["allowDirectSms", "SMS automatique"],
+          ["allowDirectCall", "Appel automatique"],
+          ["unifiedPushEnabled", "UnifiedPush"],
+          ["e2ePositions", "Position précise chiffrée"],
+          ["autoArmEnabled", "Auto-armement"],
+          ["rhythmAutocalibrate", "Auto-calibration du rythme"],
+          ["findHubGuidance", "Guidage Find Hub / Localiser"],
+          ["gadgetbridgeEnabled", "Montre Gadgetbridge"],
+          ["helpAlarm", "Alarme d'aide"],
+          ["beaconEnabled", "Balise Find My / Find Hub"],
+          ["rootBeaconAuto", "Mode root si le téléphone est rooté"],
+        ] as const).map(([key, label]) => (
+          <label key={key} className="row"><input type="checkbox" checked={Boolean(settings[key])} onChange={(event) => updateSettings({ [key]: event.target.checked })} /> {label}</label>
+        ))}
+      </section>
       <label className="field">
         <span>Camouflage</span>
         <select value={settings.camouflage} onChange={(event) => updateSettings({ camouflage: event.target.value === "weather" ? "weather" : "calculator" })}>

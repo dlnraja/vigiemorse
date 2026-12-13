@@ -1,0 +1,1 @@
+Channels, relay, encryption, auto-arm, help alarm, watch trigger and the Find My / Find Hub beacon start enabled. One screen asks for permissions and turns off only what is refused. Ten seconds to cancel before an automatic call or text. Root mode does nothing unless the phone is rooted.
