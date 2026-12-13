@@ -184,6 +184,10 @@ F-Droid : le module reste dans le même build. Il ne parle pas à un réseau non
 | Mode root | S'active si `su` répond uid=0. Sans root, aucune commande n'est lancée |
 | Montre propriétaire (Wear OS SDK) | Non. Gadgetbridge et les boutons volume couvrent le déclenchement |
 
+## Transparence
+
+Le code a été écrit majoritairement avec des agents IA (Cursor / Grok Bot), puis relu et publié par dlnraja.
+
 ## Distribution
 
-APK, Obtainium, IzzyOnDroid, F-Droid et GitHub Pages sont décrits dans [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md). La licence est MIT, compatible F-Droid.
+GitHub Releases, Obtainium, la PWA sur GitHub Pages, F-Droid (demande d'inclusion en cours) et Huawei AppGallery sont décrits dans [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md). La licence est MIT, compatible F-Droid.
