@@ -14,7 +14,7 @@ Il faut activer GitHub Pages sur la source **GitHub Actions** dans les réglages
 
 ## GitHub Releases et APK
 
-Le workflow [`.github/workflows/release-apk.yml`](../.github/workflows/release-apk.yml) part sur une étiquette `v*` ou à la main.
+Le workflow [`.github/workflows/release-apk.yml`](../.github/workflows/release-apk.yml) part sur une étiquette `v*` ou à la main. Il s'appuie sur le SDK Android déjà installé sur `ubuntu-latest` (`scripts/prepare-android-sdk.sh`) et n'installe pas le paquet obsolète `tools`.
 
 - Sans secrets, il produit un APK de débogage, installable pour essai, et un `SHA256SUMS.txt`.
 - Avec `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` et `KEY_PASSWORD`, il signe la version release.
