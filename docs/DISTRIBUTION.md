@@ -14,10 +14,23 @@ Il faut activer GitHub Pages sur la source **GitHub Actions** dans les réglages
 
 ## GitHub Releases et APK
 
-Le workflow [`.github/workflows/release-apk.yml`](../.github/workflows/release-apk.yml) part sur une étiquette `v*` ou à la main. Il s'appuie sur le SDK Android déjà installé sur `ubuntu-latest` (`scripts/prepare-android-sdk.sh`) et n'installe pas le paquet obsolète `tools`.
+Le workflow [`.github/workflows/release-apk.yml`](../.github/workflows/release-apk.yml) part sur une étiquette `v*` ou à la main (`workflow_dispatch`). Le palier `patch`, `minor`, `major` ou `explicit` met à jour Gradle, `package.json`, la recette F-Droid et le journal fastlane, crée l'étiquette et construit l'APK dans le même workflow : une étiquette poussée avec `GITHUB_TOKEN` ne relance pas les autres workflows. Il s'appuie sur le SDK Android déjà installé sur `ubuntu-latest` (`scripts/prepare-android-sdk.sh`).
 
-- Sans secrets, il produit un APK de débogage, installable pour essai, et un `SHA256SUMS.txt`.
-- Avec `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` et `KEY_PASSWORD`, il signe la version release.
+- Sans secrets, il produit un APK de débogage nommé `VigieMorse.apk`, un avertissement, et `SHA256SUMS.txt`. Pas d'AAB.
+- Signature : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Les anciens noms `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` restent acceptés. Le keystore est passé par `VIGIE_KEYSTORE_FILE` dans `android/app/build.gradle`.
+- Si la poussée vers `main` est bloquée, déposer un jeton `RELEASE_TOKEN` avec le droit `contents: write`.
+- Huawei AppGallery : `HUAWEI_CLIENT_ID`, `HUAWEI_CLIENT_SECRET`, `HUAWEI_APP_ID`. Absents, l'étape est ignorée.
+- Amazon et Samsung ne partent que si les variables de dépôt `ENABLE_AMAZON` ou `ENABLE_SAMSUNG` valent `true`, et échouent si les secrets manquent. Ils ne simulent pas une publication.
+- Dependabot ouvre des mises à jour npm, Gradle et Actions. Il ne déclenche pas ce workflow.
+
+Créer un keystore :
+
+```bash
+keytool -genkeypair -v -keystore vigiemorse.jks -alias vigiemorse -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 vigiemorse.jks
+```
+
+L'APK `v1.0.0` déjà publié est signé avec la clé de débogage. Une clé release imposera une désinstallation.
 
 Lien prévu une fois la première étiquette poussée : <https://github.com/dlnraja/vigiemorse/releases/latest>
 
