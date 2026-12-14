@@ -1,0 +1,1 @@
+Retrait du bloc de signature Google « dependency info » (0x504B4453), refusé par F-Droid et signalé par le scanner IzzyOnDroid.

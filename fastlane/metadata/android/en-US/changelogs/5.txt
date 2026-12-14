@@ -1,0 +1,1 @@
+Removes Google's dependency-info APK signing block (0x504B4453), which F-Droid rejects and IzzyOnDroid's scanner flags.
