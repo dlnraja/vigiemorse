@@ -76,7 +76,22 @@ Builds:
       - node-v22.21.0-linux-x64
     ndk: r27
 
+  - versionName: 1.2.2
+    versionCode: 5
+    commit: v1.2.2
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y curl ca-certificates tar xz-utils
+    gradle:
+      - yes
+    prebuild: cd ../.. && curl -fsSL https://nodejs.org/dist/v22.21.0/node-v22.21.0-linux-x64.tar.xz | tar -xJ && export PATH="$PWD/node-v22.21.0-linux-x64/bin:$PATH" && npm ci && npm run build && npx cap sync android
+    scandelete:
+      - node_modules
+      - node-v22.21.0-linux-x64
+    ndk: r27
+
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.2.1
-CurrentVersionCode: 4
+CurrentVersion: 1.2.2
+CurrentVersionCode: 5
