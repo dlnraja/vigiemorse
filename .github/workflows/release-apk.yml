@@ -29,7 +29,7 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
           ref: main
@@ -57,7 +57,7 @@ jobs:
     if: always() && (needs.bump.result == 'success' || needs.bump.result == 'skipped') && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.bump.result == 'success' && needs.bump.outputs.tag || github.ref }}
           fetch-depth: 0
@@ -135,7 +135,7 @@ jobs:
     if: vars.ENABLE_AMAZON == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - env:
           ENABLE_AMAZON: "true"
           AMAZON_CLIENT_ID: ${{ secrets.AMAZON_CLIENT_ID }}
@@ -148,7 +148,7 @@ jobs:
     if: vars.ENABLE_SAMSUNG == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - env:
           ENABLE_SAMSUNG: "true"
           SAMSUNG_SERVICE_ACCOUNT: ${{ secrets.SAMSUNG_SERVICE_ACCOUNT }}
